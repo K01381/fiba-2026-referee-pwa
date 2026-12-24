@@ -21,6 +21,7 @@ const state = {
   settings: local.get('settings', { visionUrl: '', visionKey: '', visionModel: '' }),
   decisionCat: 'all', decisionQuery: '',
   ruleCat: 'all', ruleQuery: '',
+  homeChannel: 'fiba', homeQuery: '',
   mediaFilter: 'all',
   helpers: { 8: { left: 8, running: false }, 5: { left: 5, running: false }, 3: { left: 3, running: false } },
   activeDecision: null,
@@ -528,15 +529,8 @@ function renderRuleCats() {
   $('#ruleCats').innerHTML = RULE_CATEGORIES.map(c =>
     `<button class="chip ${state.ruleCat === c.id ? 'active' : ''}" data-rcat="${c.id}">${c.label}</button>`).join('');
 }
-function renderRuleList() {
-  const q = state.ruleQuery.trim().toLowerCase();
-  const list = RULES.filter(r => {
-    if (state.ruleCat === 'change2026' && !r.changed) return false;
-    if (!['all', 'change2026'].includes(state.ruleCat) && r.category !== state.ruleCat) return false;
-    if (!q) return true;
-    return (r.article + r.title + r.summary + r.keyPoints.join(' ')).toLowerCase().includes(q);
-  });
-  $('#ruleList').innerHTML = list.length ? list.map(r => `
+function ruleCardHtml(r) {
+  return `
     <div class="rule-card">
       <div class="rule-title">
         <span class="badge article">${escapeHtml(r.article)}</span>
@@ -545,7 +539,17 @@ function renderRuleList() {
       </div>
       <p class="rule-summary">${escapeHtml(r.summary)}</p>
       <ul class="rule-points">${r.keyPoints.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
-    </div>`).join('') : '<div class="empty">没有匹配的条款</div>';
+    </div>`;
+}
+function renderRuleList() {
+  const q = state.ruleQuery.trim().toLowerCase();
+  const list = RULES.filter(r => {
+    if (state.ruleCat === 'change2026' && !r.changed) return false;
+    if (!['all', 'change2026'].includes(state.ruleCat) && r.category !== state.ruleCat) return false;
+    if (!q) return true;
+    return (r.article + r.title + r.summary + r.keyPoints.join(' ')).toLowerCase().includes(q);
+  });
+  $('#ruleList').innerHTML = list.length ? list.map(ruleCardHtml).join('') : '<div class="empty">没有匹配的条款</div>';
 }
 $('#changesBanner').innerHTML = `
   <h3>⚡ FIBA 2026 核心变化（2026-10-01 生效）</h3>
@@ -554,7 +558,64 @@ $('#ruleCats').addEventListener('click', e => {
   const b = e.target.closest('[data-rcat]');
   if (b) { state.ruleCat = b.dataset.rcat; renderRuleCats(); renderRuleList(); }
 });
-$('#ruleSearch').addEventListener('input', debounce(e => { state.ruleQuery = e.target.value; renderRuleList(); }, 120));
+
+/* ---------------- 首页搜索栏与栏目 ---------------- */
+function renderHomeSearch() {
+  const q = state.homeQuery.trim().toLowerCase();
+  const results = $('#homeSearchResults');
+  const channels = $('#homeChannels');
+  $('#homeSearchClear').hidden = !q;
+  if (!q) {
+    results.hidden = true;
+    channels.hidden = false;
+    return;
+  }
+  results.hidden = false;
+  channels.hidden = true;
+  const rules = RULES.filter(r =>
+    (r.article + r.title + r.summary + r.keyPoints.join(' ')).toLowerCase().includes(q));
+  const decisions = DECISIONS.filter(d =>
+    (d.title + d.article + d.badge + d.hint + Object.values(d.outcomes).map(o => o.verdict).join(' ')).toLowerCase().includes(q));
+  $('#homeSearchCount').textContent = `${rules.length} 条规则 · ${decisions.length} 个判罚情形`;
+  $('#searchRuleList').innerHTML = rules.length ? rules.map(ruleCardHtml).join('') : '<div class="empty">没有匹配的条款</div>';
+  $('#searchDecisionList').innerHTML = decisions.length ? decisions.map(d => `
+    <div class="decision-card" data-decision="${d.id}">
+      <div class="decision-top">
+        <span class="decision-title">${escapeHtml(d.title)}</span>
+        <span class="badge article">${escapeHtml(d.article)}</span>
+        ${d.changed ? '<span class="badge new">2026</span>' : ''}
+      </div>
+      <div class="decision-hint">${escapeHtml(d.hint)}${d.badge ? ' · ' + escapeHtml(d.badge) : ''}</div>
+    </div>`).join('') : '<div class="empty">没有匹配的判罚情形</div>';
+}
+function clearHomeSearch() {
+  state.homeQuery = '';
+  $('#homeSearch').value = '';
+  renderHomeSearch();
+}
+$('#homeSearch').addEventListener('input', debounce(e => { state.homeQuery = e.target.value; renderHomeSearch(); }, 120));
+$('#homeSearchClear').addEventListener('click', () => { clearHomeSearch(); $('#homeSearch').focus(); });
+$('#btnHomeSearchClose').addEventListener('click', clearHomeSearch);
+$('#searchDecisionList').addEventListener('click', e => {
+  const c = e.target.closest('[data-decision]');
+  if (c) openDecision(c.dataset.decision);
+});
+$('#homeTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-channel]');
+  if (!b) return;
+  state.homeChannel = b.dataset.channel;
+  $$('#homeTabs .home-tab').forEach(t => {
+    const on = t === b;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $$('.channel-pane').forEach(p => p.classList.toggle('active', p.id === 'channel-' + state.homeChannel));
+  if (state.homeQuery) clearHomeSearch();
+});
+$('#homeChannels').addEventListener('click', e => {
+  const b = e.target.closest('[data-jump]');
+  if (b) switchView(b.dataset.jump);
+});
 $('#linkOfficialPdf').href = RULE_META.officialPdf;
 $('#linkInterpPdf').href = RULE_META.interpretationsPdf;
 $('#linkChanges').href = RULE_META.changesPage;
