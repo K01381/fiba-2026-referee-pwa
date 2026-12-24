@@ -168,12 +168,12 @@ a { color: var(--accent-2); text-decoration: none; }
   color: var(--muted); font-size: 14px; padding: 2px 4px; flex: 0 0 auto;
 }
 .home-tabs {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
   padding: 4px; margin-bottom: 14px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
 }
 .home-tab {
-  padding: 8px 0; border-radius: 9px; font-size: 12px; font-weight: 650; white-space: nowrap;
+  padding: 8px 0; border-radius: 9px; font-size: 13px; font-weight: 650; white-space: nowrap;
   color: var(--muted); transition: background .15s, color .15s;
 }
 .home-tab.active {

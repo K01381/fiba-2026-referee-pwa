@@ -31,7 +31,7 @@
     </header>
 
     <main data-page-node-id="CHmTIYU6XO3FKfcCvRsw4a" class="views">
-      <!-- 1. 首页：顶部搜索栏 + 栏目（新闻 / 规则 / 取证回放 / 判罚日志） -->
+      <!-- 1. 首页：顶部搜索栏 + 栏目（新闻 / 规则 / 取证回放与判罚日志） -->
       <section data-page-node-id="VxGRhCxRMx8SO3Vfs3LF6j" class="view active" id="view-home">
         <div data-page-node-id="6nWAC3R9wEmzxHlgoBRV1q" class="home-search">
           <span data-page-node-id="mbsQSHQoB2atEi0okG4W2H" aria-hidden="true">🔍</span>
@@ -41,8 +41,7 @@
         <div data-page-node-id="CW4nqKJ8fabBjriqfu3Kvd" class="home-tabs" id="homeTabs" role="tablist" aria-label="首页栏目">
           <button data-page-node-id="KcnDMXMPia09vsfMlTP7K0" class="home-tab active" data-channel="news" role="tab" aria-selected="true">新闻</button>
           <button data-page-node-id="DkKGt9AxqKcHpCO1u06Cgj" class="home-tab" data-channel="rules" role="tab" aria-selected="false">规则</button>
-          <button data-page-node-id="RJgjFso8jeJUCAKZKkJCox" class="home-tab" data-channel="replay" role="tab" aria-selected="false">取证回放</button>
-          <button data-page-node-id="HLaLsfFtT6iE6xD7crEbeZ" class="home-tab" data-channel="log" role="tab" aria-selected="false">判罚日志</button>
+          <button data-page-node-id="RJgjFso8jeJUCAKZKkJCox" class="home-tab" data-channel="replaylog" role="tab" aria-selected="false">取证回放与日志</button>
         </div>
 
         <div data-page-node-id="HtMQPlAC1n2Azv0hf9HvGa" id="homeSearchResults" hidden="">
@@ -75,11 +74,6 @@
               <h2>新闻</h2>
               <p>FIBA 2026 规则更新与官方执裁资讯</p>
             </div>
-            <button data-page-node-id="eySPYwm6kyIjbpCHqiUzqZ" class="card entry-card" id="btnHomeReplay">
-              <span data-page-node-id="eTMFfQMx4U3fuwCBUaqZ4n" class="entry-icon">🎞️</span>
-              <span data-page-node-id="U28gBQ0qWOHlGuFk2jwVch" class="entry-text"><b data-page-node-id="kWnLhzalODKGu18NLJGSF9">取证回放与判罚日志</b><small data-page-node-id="MJdNHcquOfEPsOqZDgeplL">IRS 核查清单 · 抓拍录像 · 比赛事件</small></span>
-              <span data-page-node-id="GixTqNAm71FIWLR7SFuuPp" class="entry-arrow">›</span>
-            </button>
             <div data-page-node-id="YBpj81jMlwL9FG589I2UJS" class="changes-banner" id="changesBanner"></div>
             <div class="official-links card">
               <div class="clock-title">官方公告与文件</div>
@@ -106,8 +100,13 @@
             </div>
           </div>
 
-          <!-- 取证回放 -->
-          <div class="channel-pane" id="channel-replay">
+          <!-- 取证回放与判罚日志 -->
+          <div class="channel-pane" id="channel-replaylog">
+            <button data-page-node-id="eySPYwm6kyIjbpCHqiUzqZ" class="card entry-card" id="btnHomeReplay">
+              <span data-page-node-id="eTMFfQMx4U3fuwCBUaqZ4n" class="entry-icon">🎞️</span>
+              <span data-page-node-id="U28gBQ0qWOHlGuFk2jwVch" class="entry-text"><b data-page-node-id="kWnLhzalODKGu18NLJGSF9">取证回放与判罚日志</b><small data-page-node-id="MJdNHcquOfEPsOqZDgeplL">IRS 核查清单 · 抓拍录像 · 比赛事件</small></span>
+              <span data-page-node-id="GixTqNAm71FIWLR7SFuuPp" class="entry-arrow">›</span>
+            </button>
             <div class="section-head row">
               <div>
                 <h2>取证回放</h2>
@@ -130,11 +129,8 @@
               <button class="chip" data-filter="video">录像</button>
             </div>
             <div class="media-grid" id="mediaGrid"></div>
-          </div>
 
-          <!-- 判罚日志 -->
-          <div class="channel-pane" id="channel-log">
-            <div class="section-head row">
+            <div class="section-head row" style="margin-top:18px">
               <div>
                 <h2>判罚日志</h2>
                 <p>比赛事件与判罚记录 · 保存在本机</p>
