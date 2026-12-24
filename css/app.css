@@ -111,6 +111,22 @@ a { color: var(--accent-2); text-decoration: none; }
 .section-head.row { display: flex; align-items: center; justify-content: space-between; }
 .section-head h2 { margin: 0; font-size: 19px; font-weight: 750; }
 .section-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.head-actions { display: flex; gap: 6px; }
+.merged-head { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.entry-card {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  background: linear-gradient(135deg, rgba(249, 115, 22, .16), var(--surface));
+  border-color: rgba(249, 115, 22, .35);
+}
+.entry-icon { font-size: 24px; }
+.entry-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.entry-text b { font-size: 14px; }
+.entry-text small { font-size: 11px; color: var(--muted); }
+.entry-arrow { font-size: 20px; color: var(--accent-2); }
+.placeholder-card { text-align: center; padding: 36px 18px; }
+.placeholder-icon { font-size: 40px; margin-bottom: 10px; }
+.placeholder-card b { display: block; font-size: 15px; margin-bottom: 6px; }
+.placeholder-card p { margin: 0; color: var(--muted); font-size: 12px; }
 .mini-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .link-btn { color: var(--accent-2); font-size: 12px; font-weight: 600; }
 

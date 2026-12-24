@@ -32,80 +32,34 @@
     </header>
 
     <main class="views">
-      <!-- 1. 镜头取证 -->
-      <section class="view active" id="view-camera">
-        <div class="camera-shell">
-          <div class="camera-frame" id="cameraFrame">
-            <video id="cameraVideo" playsinline muted autoplay></video>
-            <canvas id="overlayCanvas" class="overlay-canvas"></canvas>
-            <canvas id="hudCanvas" class="overlay-canvas hud-canvas"></canvas>
-            <div class="cam-top-hud">
-              <span class="hud-tag" id="hudRec" hidden><span class="rec-dot"></span> REC <b id="hudRecTime">00:00</b></span>
-              <span class="hud-tag" id="hudClock">10:00 / 24</span>
-              <span class="hud-tag accent">FIBA 2026</span>
-            </div>
-            <div class="cam-empty" id="camEmpty">
-              <div class="cam-empty-icon">📷</div>
-              <div class="cam-empty-title">开启手机摄像头</div>
-              <div class="cam-empty-desc">需 HTTPS 或 localhost 环境；也可直接导入现场视频或照片进行标注与慢放复核</div>
-              <div class="cam-empty-actions">
-                <button class="btn primary" id="btnStartCam">开启摄像头</button>
-                <button class="btn ghost" id="btnImportMediaEmpty">导入画面</button>
-              </div>
-            </div>
-            <div class="cam-bottom-hud">
-              <span id="camStatus">待机 · 视觉参考线仅作辅助</span>
-            </div>
-          </div>
-
-          <div class="guide-bar">
-            <span class="mini-label">参考线</span>
-            <div class="chip-row" id="guideRow">
-              <button class="chip active" data-guide="none">关闭</button>
-              <button class="chip" data-guide="three">三分线</button>
-              <button class="chip" data-guide="key">限制区</button>
-              <button class="chip" data-guide="halftime">中线/8秒</button>
-              <button class="chip" data-guide="sideline">全场</button>
-            </div>
-          </div>
-          <div class="calib-row">
-            <label>缩放 <input type="range" id="calScale" min="0.5" max="2" step="0.05" value="1" /></label>
-            <label>左右 <input type="range" id="calX" min="-0.4" max="0.4" step="0.02" value="0" /></label>
-            <label>上下 <input type="range" id="calY" min="-0.4" max="0.4" step="0.02" value="0" /></label>
-          </div>
-
-          <div class="cam-controls">
-            <button class="round-btn" id="btnSwitchCam" title="切换前后摄">🔄</button>
-            <button class="round-btn" id="btnTorch" title="手电筒">🔦</button>
-            <button class="shutter" id="btnCapture" title="抓拍当前帧"><span></span></button>
-            <button class="round-btn" id="btnRecord" title="录制回放片段">⏺</button>
-            <button class="round-btn" id="btnImportMedia" title="导入视频/图片">📁</button>
-          </div>
-          <input type="file" id="fileImport" accept="image/*,video/*" hidden />
-
-          <div class="strip-head">
-            <span>最新取证 <small id="mediaCount">0</small></span>
-            <button class="link-btn" id="btnGoReplay">全部回放 →</button>
-          </div>
-          <div class="filmstrip" id="filmstrip"></div>
-        </div>
-      </section>
-
-      <!-- 2. 判罚决策 -->
-      <section class="view" id="view-decisions">
+      <!-- 1. 首页：规则速查 + 回放入口 -->
+      <section class="view active" id="view-home">
         <div class="section-head">
-          <h2>判罚决策助手</h2>
-          <p>按现场观察逐步选择，输出 FIBA 2026 条款与罚则</p>
+          <h2>FIBA 2026 规则速查</h2>
+          <p>2026 年 10 月 1 日生效 · v1.1</p>
         </div>
+        <button class="card entry-card" id="btnHomeReplay">
+          <span class="entry-icon">🎞️</span>
+          <span class="entry-text"><b>取证回放与判罚日志</b><small>IRS 核查清单 · 抓拍录像 · 比赛事件</small></span>
+          <span class="entry-arrow">›</span>
+        </button>
+        <div class="changes-banner" id="changesBanner"></div>
         <div class="search-box">
           <span>🔍</span>
-          <input type="search" id="decisionSearch" placeholder="搜索情形、条款，如「走步」「DI」「24秒」" />
+          <input type="search" id="ruleSearch" placeholder="搜索条款号或关键字，如「37」「干扰球」" />
         </div>
-        <div class="chip-row scroll-x" id="decisionCats"></div>
-        <div class="card-list" id="decisionList"></div>
+        <div class="chip-row scroll-x" id="ruleCats"></div>
+        <div class="card-list" id="ruleList"></div>
+        <div class="official-links card">
+          <div class="clock-title">官方文件</div>
+          <a id="linkOfficialPdf" target="_blank" rel="noopener">📄 FIBA Official Basketball Rules 2026 v1.1 (PDF)</a>
+          <a id="linkInterpPdf" target="_blank" rel="noopener">📘 Official Interpretations 2026 v1.0 (PDF)</a>
+          <a id="linkChanges" target="_blank" rel="noopener">🔔 FIBA 2026 规则更新公告</a>
+          <p class="disclaimer">本应用条款为现场执裁辅助摘要；正式比赛以 FIBA 英文原文及赛事规程为准。</p>
+        </div>
       </section>
 
-      <!-- 3. 比赛控制台 -->
+      <!-- 2. 赛况：比赛控制台 -->
       <section class="view" id="view-game">
         <div class="section-head row">
           <div>
@@ -223,36 +177,113 @@
         </div>
       </section>
 
-      <!-- 4. 规则速查 -->
-      <section class="view" id="view-rules">
-        <div class="section-head">
-          <h2>FIBA 2026 规则速查</h2>
-          <p>2026 年 10 月 1 日生效 · v1.1</p>
+      <!-- 3. 判罚：镜头取证 + 判罚决策树 -->
+      <section class="view" id="view-decisions">
+        <div class="camera-shell">
+          <div class="camera-frame" id="cameraFrame">
+            <video id="cameraVideo" playsinline muted autoplay></video>
+            <canvas id="overlayCanvas" class="overlay-canvas"></canvas>
+            <canvas id="hudCanvas" class="overlay-canvas hud-canvas"></canvas>
+            <div class="cam-top-hud">
+              <span class="hud-tag" id="hudRec" hidden><span class="rec-dot"></span> REC <b id="hudRecTime">00:00</b></span>
+              <span class="hud-tag" id="hudClock">10:00 / 24</span>
+              <span class="hud-tag accent">FIBA 2026</span>
+            </div>
+            <div class="cam-empty" id="camEmpty">
+              <div class="cam-empty-icon">📷</div>
+              <div class="cam-empty-title">开启手机摄像头</div>
+              <div class="cam-empty-desc">需 HTTPS 或 localhost 环境；也可直接导入现场视频或照片进行标注与慢放复核</div>
+              <div class="cam-empty-actions">
+                <button class="btn primary" id="btnStartCam">开启摄像头</button>
+                <button class="btn ghost" id="btnImportMediaEmpty">导入画面</button>
+              </div>
+            </div>
+            <div class="cam-bottom-hud">
+              <span id="camStatus">待机 · 视觉参考线仅作辅助</span>
+            </div>
+          </div>
+
+          <div class="guide-bar">
+            <span class="mini-label">参考线</span>
+            <div class="chip-row" id="guideRow">
+              <button class="chip active" data-guide="none">关闭</button>
+              <button class="chip" data-guide="three">三分线</button>
+              <button class="chip" data-guide="key">限制区</button>
+              <button class="chip" data-guide="halftime">中线/8秒</button>
+              <button class="chip" data-guide="sideline">全场</button>
+            </div>
+          </div>
+          <div class="calib-row">
+            <label>缩放 <input type="range" id="calScale" min="0.5" max="2" step="0.05" value="1" /></label>
+            <label>左右 <input type="range" id="calX" min="-0.4" max="0.4" step="0.02" value="0" /></label>
+            <label>上下 <input type="range" id="calY" min="-0.4" max="0.4" step="0.02" value="0" /></label>
+          </div>
+
+          <div class="cam-controls">
+            <button class="round-btn" id="btnSwitchCam" title="切换前后摄">🔄</button>
+            <button class="round-btn" id="btnTorch" title="手电筒">🔦</button>
+            <button class="shutter" id="btnCapture" title="抓拍当前帧"><span></span></button>
+            <button class="round-btn" id="btnRecord" title="录制回放片段">⏺</button>
+            <button class="round-btn" id="btnImportMedia" title="导入视频/图片">📁</button>
+          </div>
+          <input type="file" id="fileImport" accept="image/*,video/*" hidden />
+
+          <div class="strip-head">
+            <span>最新取证 <small id="mediaCount">0</small></span>
+            <button class="link-btn" id="btnGoReplay">全部回放 →</button>
+          </div>
+          <div class="filmstrip" id="filmstrip"></div>
         </div>
-        <div class="changes-banner" id="changesBanner"></div>
+
+        <div class="section-head merged-head">
+          <h2>判罚决策助手</h2>
+          <p>按现场观察逐步选择，输出 FIBA 2026 条款与罚则</p>
+        </div>
         <div class="search-box">
           <span>🔍</span>
-          <input type="search" id="ruleSearch" placeholder="搜索条款号或关键字，如「37」「干扰球」" />
+          <input type="search" id="decisionSearch" placeholder="搜索情形、条款，如「走步」「DI」「24秒」" />
         </div>
-        <div class="chip-row scroll-x" id="ruleCats"></div>
-        <div class="card-list" id="ruleList"></div>
-        <div class="official-links card">
-          <div class="clock-title">官方文件</div>
-          <a id="linkOfficialPdf" target="_blank" rel="noopener">📄 FIBA Official Basketball Rules 2026 v1.1 (PDF)</a>
-          <a id="linkInterpPdf" target="_blank" rel="noopener">📘 Official Interpretations 2026 v1.0 (PDF)</a>
-          <a id="linkChanges" target="_blank" rel="noopener">🔔 FIBA 2026 规则更新公告</a>
-          <p class="disclaimer">本应用条款为现场执裁辅助摘要；正式比赛以 FIBA 英文原文及赛事规程为准。</p>
+        <div class="chip-row scroll-x" id="decisionCats"></div>
+        <div class="card-list" id="decisionList"></div>
+      </section>
+
+      <!-- 4. 商城：占位 -->
+      <section class="view" id="view-shop">
+        <div class="section-head">
+          <h2>商城</h2>
+          <p>敬请期待</p>
+        </div>
+        <div class="card placeholder-card">
+          <div class="placeholder-icon">🛍️</div>
+          <b>商城功能筹备中</b>
+          <p>后续将在此提供 FIBA 认可执裁装备与相关资料；当前版本不含任何交易功能。</p>
         </div>
       </section>
 
-      <!-- 5. 回放与日志 -->
+      <!-- 5. 我的：占位 -->
+      <section class="view" id="view-me">
+        <div class="section-head">
+          <h2>我的</h2>
+          <p>个人中心</p>
+        </div>
+        <div class="card placeholder-card">
+          <div class="placeholder-icon">👤</div>
+          <b>个人中心筹备中</b>
+          <p>常用设置可通过右上角 ⚙ 打开；比赛记录与媒体均保存在本机浏览器。</p>
+        </div>
+      </section>
+
+      <!-- 独立视图：取证回放与判罚日志（由首页入口进入） -->
       <section class="view" id="view-replay">
         <div class="section-head row">
           <div>
             <h2>取证回放与判罚日志</h2>
             <p>媒体保存在本机浏览器，不上传</p>
           </div>
-          <button class="btn tiny ghost" id="btnExportReport">导出报告</button>
+          <div class="head-actions">
+            <button class="btn tiny ghost" id="btnReplayBack">← 首页</button>
+            <button class="btn tiny ghost" id="btnExportReport">导出报告</button>
+          </div>
         </div>
         <div class="irs-card card">
           <div class="clock-title">IRS 即时回放核查清单 <small>Appendix F.3 / F.4</small></div>
@@ -276,11 +307,11 @@
     </main>
 
     <nav class="bottom-nav" aria-label="主导航">
-      <button class="nav-item active" data-view="camera"><span>📷</span><em>镜头</em></button>
-      <button class="nav-item" data-view="decisions"><span>⚖️</span><em>判罚</em></button>
+      <button class="nav-item active" data-view="home"><span>🏠</span><em>首页</em></button>
       <button class="nav-item" data-view="game"><span>📊</span><em>赛况</em></button>
-      <button class="nav-item" data-view="rules"><span>📖</span><em>规则</em></button>
-      <button class="nav-item" data-view="replay"><span>🎞️</span><em>回放</em></button>
+      <button class="nav-item" data-view="decisions"><span>⚖️</span><em>判罚</em></button>
+      <button class="nav-item" data-view="shop"><span>🛍️</span><em>商城</em></button>
+      <button class="nav-item" data-view="me"><span>👤</span><em>我的</em></button>
     </nav>
   </div>
 

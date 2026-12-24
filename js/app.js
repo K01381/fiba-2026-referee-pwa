@@ -14,7 +14,7 @@ const DEFAULT_GAME = {
 };
 
 const state = {
-  view: 'camera',
+  view: 'home',
   game: { ...DEFAULT_GAME, ...local.get('game', {}) },
   media: [],
   events: [],
@@ -71,11 +71,12 @@ function saveGame() { local.set('game', state.game); }
 function switchView(view) {
   state.view = view;
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
-  $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
-  if (view !== 'camera') cam.resizeOverlay();
+  const navTarget = view === 'replay' ? 'home' : view;
+  $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === navTarget));
+  cam.resizeOverlay();
   if (view === 'replay') renderReplay();
   if (view === 'decisions') renderDecisionList();
-  if (view === 'rules') renderRuleList();
+  if (view === 'home') renderRuleList();
 }
 
 function renderHud() {
@@ -644,6 +645,8 @@ $('#btnResetGame').addEventListener('click', () => {
 
 /* ---------------- 回放与媒体详情 ---------------- */
 $('#btnGoReplay').addEventListener('click', () => switchView('replay'));
+$('#btnHomeReplay').addEventListener('click', () => switchView('replay'));
+$('#btnReplayBack').addEventListener('click', () => switchView('home'));
 $('#mediaFilter').addEventListener('click', e => {
   const b = e.target.closest('[data-filter]');
   if (b) {
