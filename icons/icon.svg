@@ -1,14 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="ball" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fb923c"/>
-      <stop offset="1" stop-color="#c2410c"/>
+      <stop offset="1" stop-color="#ea580c"/>
     </linearGradient>
+    <clipPath id="ballClip">
+      <circle cx="190" cy="188" r="122"/>
+    </clipPath>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <circle cx="256" cy="246" r="148" fill="#0b1220" stroke="#fff7ed" stroke-width="14"/>
-  <path d="M108 246h296M256 98v296" stroke="#fff7ed" stroke-width="12" fill="none"/>
-  <path d="M164 136c58 52 58 168 0 220M348 136c-58 52-58 168 0 220" stroke="#fff7ed" stroke-width="12" fill="none"/>
-  <rect x="116" y="404" width="280" height="62" rx="31" fill="#0b1220"/>
-  <text x="256" y="449" text-anchor="middle" font-family="system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif" font-weight="800" font-size="42" fill="#ffd2ae">篮裁助手</text>
+
+  <!-- 白色底色 -->
+  <rect width="512" height="512" fill="#ffffff"/>
+
+  <!-- 篮球 -->
+  <g clip-path="url(#ballClip)">
+    <circle cx="190" cy="188" r="122" fill="url(#ball)"/>
+    <g stroke="#0b1220" stroke-width="9" fill="none">
+      <path d="M68 188H312M190 66V310"/>
+      <path d="M123 86Q32 188 123 290"/>
+      <path d="M257 86Q348 188 257 290"/>
+    </g>
+  </g>
+  <circle cx="190" cy="188" r="122" fill="none" stroke="#0b1220" stroke-width="10"/>
+
+  <!-- 哨子（右下方斜置，白色描边分隔） -->
+  <g transform="translate(334 344) rotate(-34)">
+    <g stroke="#ffffff" stroke-width="14" stroke-linejoin="round" fill="none">
+      <path d="M-78 -34H52Q90 -34 90 0Q90 34 52 34H-78Z"/>
+      <circle cx="58" cy="0" r="44"/>
+      <path d="M-78 -22L-122 -13V13L-78 22Z"/>
+    </g>
+    <path d="M-78 -34H52Q90 -34 90 0Q90 34 52 34H-78Z" fill="#0b1220"/>
+    <circle cx="58" cy="0" r="44" fill="#0b1220"/>
+    <path d="M-78 -22L-122 -13V13L-78 22Z" fill="#0b1220"/>
+    <rect x="-124" y="-15" width="12" height="30" rx="4" fill="#0b1220"/>
+    <!-- 出音孔与橙色点缀 -->
+    <ellipse cx="62" cy="-8" rx="17" ry="12" fill="#ffffff"/>
+    <circle cx="62" cy="-8" r="7" fill="#f97316"/>
+    <rect x="-54" y="-24" width="14" height="48" rx="7" fill="#f97316"/>
+    <!-- 挂绳环 -->
+    <circle cx="58" cy="58" r="16" fill="none" stroke="#0b1220" stroke-width="10"/>
+  </g>
 </svg>

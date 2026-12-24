@@ -1,4 +1,4 @@
-const CACHE = 'lancaizhushou-v2';
+const CACHE = 'lancaizhushou-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css',
