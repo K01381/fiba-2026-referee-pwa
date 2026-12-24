@@ -1,4 +1,4 @@
-const CACHE = 'fiba-referee-2026-v1';
+const CACHE = 'lancaizhushou-v2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css',

@@ -10,5 +10,5 @@
   <path d="M108 246h296M256 98v296" stroke="#fff7ed" stroke-width="12" fill="none"/>
   <path d="M164 136c58 52 58 168 0 220M348 136c-58 52-58 168 0 220" stroke="#fff7ed" stroke-width="12" fill="none"/>
   <rect x="116" y="404" width="280" height="62" rx="31" fill="#0b1220"/>
-  <text x="256" y="449" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="42" fill="#ffd2ae">FIBA 2026</text>
+  <text x="256" y="449" text-anchor="middle" font-family="system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif" font-weight="800" font-size="42" fill="#ffd2ae">篮裁助手</text>
 </svg>

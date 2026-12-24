@@ -1,7 +1,7 @@
 {
-  "name": "FIBA 2026 现场执裁助手",
-  "short_name": "FIBA 执裁",
-  "description": "基于 FIBA Official Basketball Rules 2026 v1.1 的手机摄像头现场判罚与取证助手",
+  "name": "篮裁助手",
+  "short_name": "篮裁助手",
+  "description": "篮裁助手：基于 FIBA Official Basketball Rules 2026 v1.1 的手机摄像头现场判罚与取证助手",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
