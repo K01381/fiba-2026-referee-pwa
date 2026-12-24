@@ -5,7 +5,7 @@
       <stop offset="1" stop-color="#ea580c"/>
     </linearGradient>
     <clipPath id="ballClip">
-      <circle cx="190" cy="188" r="122"/>
+      <circle cx="186" cy="186" r="122"/>
     </clipPath>
   </defs>
 
@@ -14,31 +14,33 @@
 
   <!-- 篮球 -->
   <g clip-path="url(#ballClip)">
-    <circle cx="190" cy="188" r="122" fill="url(#ball)"/>
+    <circle cx="186" cy="186" r="122" fill="url(#ball)"/>
     <g stroke="#0b1220" stroke-width="9" fill="none">
-      <path d="M68 188H312M190 66V310"/>
-      <path d="M123 86Q32 188 123 290"/>
-      <path d="M257 86Q348 188 257 290"/>
+      <path d="M64 186H308M186 64V308"/>
+      <path d="M119 84Q28 186 119 288"/>
+      <path d="M253 84Q344 186 253 288"/>
     </g>
   </g>
-  <circle cx="190" cy="188" r="122" fill="none" stroke="#0b1220" stroke-width="10"/>
+  <circle cx="186" cy="186" r="122" fill="none" stroke="#0b1220" stroke-width="10"/>
 
-  <!-- 哨子（右下方斜置，白色描边分隔） -->
-  <g transform="translate(334 344) rotate(-34)">
+  <!-- FIBA Level 1 认可型号 Fox 40 Classic 无珠哨（WH-050-01）外形 -->
+  <!-- 双腔 V 形开口 + 扁平吹嘴，无哨珠 / 圆形哨腔 -->
+  <g transform="translate(328 344) rotate(-28)">
+    <!-- 白色描边分隔篮球 -->
     <g stroke="#ffffff" stroke-width="14" stroke-linejoin="round" fill="none">
-      <path d="M-78 -34H52Q90 -34 90 0Q90 34 52 34H-78Z"/>
-      <circle cx="58" cy="0" r="44"/>
-      <path d="M-78 -22L-122 -13V13L-78 22Z"/>
+      <path d="M-72 -52Q-96 -52 -96 -28V28Q-96 52 -72 52H34Q54 52 60 30L66 24H104Q114 24 114 12V-12Q114 -24 104 -24H66L60 -30Q54 -52 34 -52Z"/>
     </g>
-    <path d="M-78 -34H52Q90 -34 90 0Q90 34 52 34H-78Z" fill="#0b1220"/>
-    <circle cx="58" cy="0" r="44" fill="#0b1220"/>
-    <path d="M-78 -22L-122 -13V13L-78 22Z" fill="#0b1220"/>
-    <rect x="-124" y="-15" width="12" height="30" rx="4" fill="#0b1220"/>
-    <!-- 出音孔与橙色点缀 -->
-    <ellipse cx="62" cy="-8" rx="17" ry="12" fill="#ffffff"/>
-    <circle cx="62" cy="-8" r="7" fill="#f97316"/>
-    <rect x="-54" y="-24" width="14" height="48" rx="7" fill="#f97316"/>
-    <!-- 挂绳环 -->
-    <circle cx="58" cy="58" r="16" fill="none" stroke="#0b1220" stroke-width="10"/>
+    <!-- 哨体：Fox 40 Classic 紧凑双腔机身 -->
+    <path d="M-72 -52Q-96 -52 -96 -28V28Q-96 52 -72 52H34Q54 52 60 30L66 24H104Q114 24 114 12V-12Q114 -24 104 -24H66L60 -30Q54 -52 34 -52Z" fill="#0b1220"/>
+    <!-- 后部挂绳孔 -->
+    <circle cx="-68" cy="0" r="13" fill="#ffffff"/>
+    <circle cx="-68" cy="0" r="6" fill="#f97316"/>
+    <!-- 标志性 V 形双腔出音口 -->
+    <path d="M-32 -34L34 -11V11L-32 34Q-46 0 -32 -34Z" fill="#ffffff"/>
+    <path d="M-20 -25L26 -7V7L-20 25Q-30 0 -20 -25Z" fill="#0b1220"/>
+    <!-- 扁平吹嘴与进气槽（橙色吹嘴 + 深色开口） -->
+    <rect x="66" y="-24" width="48" height="48" rx="8" fill="#f97316"/>
+    <path d="M78 -12H114V12H78Z" fill="#0b1220"/>
+    <rect x="84" y="-5" width="28" height="10" rx="4" fill="#ffffff"/>
   </g>
 </svg>
