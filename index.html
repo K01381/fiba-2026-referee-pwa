@@ -33,36 +33,45 @@
     <main data-page-node-id="CHmTIYU6XO3FKfcCvRsw4a" class="views">
       <!-- 1. 首页：顶部搜索栏 + 栏目（首页 / CBA / 其他赛事） -->
       <section data-page-node-id="VxGRhCxRMx8SO3Vfs3LF6j" class="view active" id="view-home">
-        <div class="home-search">
-          <span aria-hidden="true">🔍</span>
-          <input type="search" id="homeSearch" placeholder="搜索规则条款、判罚情形，如「37」「干扰球」" autocomplete="off">
-          <button class="home-search-clear" id="homeSearchClear" aria-label="清空搜索" hidden>✕</button>
+        <div data-page-node-id="6nWAC3R9wEmzxHlgoBRV1q" class="home-search">
+          <span data-page-node-id="mbsQSHQoB2atEi0okG4W2H" aria-hidden="true">🔍</span>
+          <input data-page-node-id="7X3EDtY7YLDflOf7qRUdsE" type="search" id="homeSearch" placeholder="全应用搜索：规则 / 判罚 / 功能 / 栏目" autocomplete="off">
+          <button data-page-node-id="raYcRzjHqe2HUu79FKGg97" class="home-search-clear" id="homeSearchClear" aria-label="清空搜索" hidden="">✕</button>
         </div>
-        <div class="home-tabs" id="homeTabs" role="tablist" aria-label="首页栏目">
-          <button class="home-tab active" data-channel="fiba" role="tab" aria-selected="true">首页</button>
-          <button class="home-tab" data-channel="cba" role="tab" aria-selected="false">CBA</button>
-          <button class="home-tab" data-channel="other" role="tab" aria-selected="false">其他赛事</button>
+        <div data-page-node-id="CW4nqKJ8fabBjriqfu3Kvd" class="home-tabs" id="homeTabs" role="tablist" aria-label="首页栏目">
+          <button data-page-node-id="KcnDMXMPia09vsfMlTP7K0" class="home-tab active" data-channel="fiba" role="tab" aria-selected="true">首页</button>
+          <button data-page-node-id="DkKGt9AxqKcHpCO1u06Cgj" class="home-tab" data-channel="cba" role="tab" aria-selected="false">CBA</button>
+          <button data-page-node-id="RJgjFso8jeJUCAKZKkJCox" class="home-tab" data-channel="other" role="tab" aria-selected="false">其他赛事</button>
         </div>
 
-        <div id="homeSearchResults" hidden>
-          <div class="section-head row">
-            <div>
-              <h2>搜索结果</h2>
-              <p id="homeSearchCount"></p>
+        <div data-page-node-id="HtMQPlAC1n2Azv0hf9HvGa" id="homeSearchResults" hidden="">
+          <div data-page-node-id="N6sQzyjT79Hb85fVNNgSJl" class="section-head row">
+            <div data-page-node-id="GjKw453WYvsfUSTtUZMPk4">
+              <h2 data-page-node-id="PNYUUSNeXP8x5uvBB8DVDl">搜索结果</h2>
+              <p data-page-node-id="sc7FCerDNThdtgZPP0W0kT" id="homeSearchCount"></p>
             </div>
-            <button class="btn tiny ghost" id="btnHomeSearchClose">关闭</button>
+            <button data-page-node-id="aeochQ4cSmHQ4GnIfIEA8q" class="btn tiny ghost" id="btnHomeSearchClose">关闭</button>
           </div>
-          <div class="sub-label">规则条款</div>
-          <div class="card-list" id="searchRuleList"></div>
-          <div class="sub-label">判罚情形</div>
-          <div class="card-list" id="searchDecisionList"></div>
+          <div class="search-group" id="sgRules">
+            <div class="sub-label">规则条款</div>
+            <div class="card-list" id="searchRuleList"></div>
+          </div>
+          <div class="search-group" id="sgDecisions">
+            <div class="sub-label">判罚情形</div>
+            <div class="card-list" id="searchDecisionList"></div>
+          </div>
+          <div class="search-group" id="sgFeatures">
+            <div class="sub-label">功能与页面</div>
+            <div class="card-list" id="searchFeatureList"></div>
+          </div>
+          <div class="empty" id="searchEmpty" hidden>没有找到匹配内容</div>
         </div>
 
-        <div id="homeChannels">
-          <div class="channel-pane active" id="channel-fiba">
+        <div data-page-node-id="r9bTGTFl33yz6bBcjR3xCG" id="homeChannels">
+          <div data-page-node-id="XmJnOvVkDSXQg57GCWbof4" class="channel-pane active" id="channel-fiba">
             <div data-page-node-id="6U9tZ3B3BhA6YAZ6yp2kmB" class="section-head">
-              <h2 data-page-node-id="BNJzL5Pv7eA5EQ6bXhuAZb">FIBA 2026 规则速查</h2>
-              <p data-page-node-id="b37cE7aPmA60MbUjud1hHS">2026 年 10 月 1 日生效 · v1.1</p>
+              
+              
             </div>
             <button data-page-node-id="eySPYwm6kyIjbpCHqiUzqZ" class="card entry-card" id="btnHomeReplay">
               <span data-page-node-id="eTMFfQMx4U3fuwCBUaqZ4n" class="entry-icon">🎞️</span>
@@ -81,37 +90,37 @@
             </div>
           </div>
 
-          <div class="channel-pane" id="channel-cba">
-            <div class="section-head">
-              <h2>CBA 赛事</h2>
-              <p>中国男子篮球职业联赛 · 执裁专区</p>
+          <div data-page-node-id="HLaLsfFtT6iE6xD7crEbeZ" class="channel-pane" id="channel-cba">
+            <div data-page-node-id="rYmY30DeoLlHXh16KLNCgi" class="section-head">
+              <h2 data-page-node-id="7ISeGYrh4GK1R3yQmKFQSv">CBA 赛事</h2>
+              <p data-page-node-id="01WPcYiZJxYeEHabNX0W7S">中国男子篮球职业联赛 · 执裁专区</p>
             </div>
-            <div class="card placeholder-card">
-              <div class="placeholder-icon">🏀</div>
-              <b>CBA 赛事内容筹备中</b>
-              <p>执裁以 FIBA 官方规则为基础，联赛特殊规定以当季 CBA 官方竞赛规程为准。后续将在此补充赛事规程要点与执裁指引。</p>
+            <div data-page-node-id="3vWlDvBjBI7QPXUhYmJCTZ" class="card placeholder-card">
+              <div data-page-node-id="pnRAfDlLpwFrYK09FoENzW" class="placeholder-icon">🏀</div>
+              <b data-page-node-id="Yk3uEyt2OwfEG0oSPUG4Lq">CBA 赛事内容筹备中</b>
+              <p data-page-node-id="Ln2CX3UKYEyyIiKy1a977Y">执裁以 FIBA 官方规则为基础，联赛特殊规定以当季 CBA 官方竞赛规程为准。后续将在此补充赛事规程要点与执裁指引。</p>
             </div>
-            <div class="quick-grid">
-              <button class="quick-btn" data-jump="game"><span>📊</span><b>赛况控制台</b><small>记分 / 计时 / 犯规</small></button>
-              <button class="quick-btn" data-jump="decisions"><span>⚖️</span><b>判罚决策</b><small>镜头取证 / 决策树</small></button>
-              <button class="quick-btn" data-jump="replay"><span>🎞️</span><b>取证回放</b><small>慢放 / 判罚日志</small></button>
+            <div data-page-node-id="FtrPp7IfHtvVrFvC001BRH" class="quick-grid">
+              <button data-page-node-id="TPUVzO93uSqev6LLAocTRG" class="quick-btn" data-jump="game"><span data-page-node-id="8gucY0G9BFtnjy4gowKsva">📊</span><b data-page-node-id="uab6w72T2osSAjzIYGcLEH">赛况控制台</b><small data-page-node-id="xDZRa3L7Gn14DyUNStOlGD">记分 / 计时 / 犯规</small></button>
+              <button data-page-node-id="0nFvtj5yE9wwrWXkACgAmn" class="quick-btn" data-jump="decisions"><span data-page-node-id="for1H8VB6zcs4PKOGnUc1t">⚖️</span><b data-page-node-id="DHFpDGwSyFGe9KVSCghD54">判罚决策</b><small data-page-node-id="XW6XcvkckEIDbVwOUHOw63">镜头取证 / 决策树</small></button>
+              <button data-page-node-id="r82IYcUFEZvfHwdKCUYt2S" class="quick-btn" data-jump="replay"><span data-page-node-id="OgXGIyVBTi8E4h5hyEip2u">🎞️</span><b data-page-node-id="hCyWd7pLsSFPCMN5CHGTMD">取证回放</b><small data-page-node-id="a32FTLUoSd7pS7Sz2Uao75">慢放 / 判罚日志</small></button>
             </div>
           </div>
 
-          <div class="channel-pane" id="channel-other">
-            <div class="section-head">
-              <h2>其他赛事</h2>
-              <p>国际赛事 · WCBA / NBL · 校园与业余联赛</p>
+          <div data-page-node-id="iFlaHE12XtZrn5FMzDXNUj" class="channel-pane" id="channel-other">
+            <div data-page-node-id="VEeFIdZimqFy0K2WBGurM8" class="section-head">
+              <h2 data-page-node-id="DtlGftJ3mmguFFZStnSf0z">其他赛事</h2>
+              <p data-page-node-id="KdDxNZqZBAcrRvMpYXpm4B">国际赛事 · WCBA / NBL · 校园与业余联赛</p>
             </div>
-            <div class="card placeholder-card">
-              <div class="placeholder-icon">🏆</div>
-              <b>其他赛事内容筹备中</b>
-              <p>不同赛事可能对比赛时长、暂停、犯规与回放挑战有专门规定，请以对应赛事官方规程为准。后续将按赛事类别补充执裁要点。</p>
+            <div data-page-node-id="DBdTvYFFZEF8kxa7m7o4X8" class="card placeholder-card">
+              <div data-page-node-id="ibSoN3gZGHWguo7BcDIZly" class="placeholder-icon">🏆</div>
+              <b data-page-node-id="X8SlUALqjBhrtShIWS53pV">其他赛事内容筹备中</b>
+              <p data-page-node-id="hGc1I8Avlv0pRTxdS6xhBN">不同赛事可能对比赛时长、暂停、犯规与回放挑战有专门规定，请以对应赛事官方规程为准。后续将按赛事类别补充执裁要点。</p>
             </div>
-            <div class="quick-grid">
-              <button class="quick-btn" data-jump="game"><span>📊</span><b>赛况控制台</b><small>记分 / 计时 / 犯规</small></button>
-              <button class="quick-btn" data-jump="decisions"><span>⚖️</span><b>判罚决策</b><small>镜头取证 / 决策树</small></button>
-              <button class="quick-btn" data-jump="replay"><span>🎞️</span><b>取证回放</b><small>慢放 / 判罚日志</small></button>
+            <div data-page-node-id="Bii2DE3whjBOiTLoZ8zMrz" class="quick-grid">
+              <button data-page-node-id="wmxXX7U84uz0Zi91nIWqVQ" class="quick-btn" data-jump="game"><span data-page-node-id="BMeEHOrtylpgOFYRi9PtNV">📊</span><b data-page-node-id="HXKhU3rBAlJDfvusGgAEJl">赛况控制台</b><small data-page-node-id="bfvUrOL5ov4dQFueP9rGVa">记分 / 计时 / 犯规</small></button>
+              <button data-page-node-id="DeO9ruzCT7TY3kTw263iSO" class="quick-btn" data-jump="decisions"><span data-page-node-id="OlJ3P96EfDMwXUzULbqeXK">⚖️</span><b data-page-node-id="rj5HXE2Ywz9xq4kXsLUEvz">判罚决策</b><small data-page-node-id="1xJ6ssC5nZrNr2rLloymsA">镜头取证 / 决策树</small></button>
+              <button data-page-node-id="gzEoIpw1C0vCJ0qnspTwai" class="quick-btn" data-jump="replay"><span data-page-node-id="hFd34XhwMmoItLTzjDqVab">🎞️</span><b data-page-node-id="KMn0qkhvd5GI1QqDUuE466">取证回放</b><small data-page-node-id="jQHb4yzMwI4GmIKWZXgs6L">慢放 / 判罚日志</small></button>
             </div>
           </div>
         </div>

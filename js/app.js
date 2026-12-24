@@ -559,7 +559,35 @@ $('#ruleCats').addEventListener('click', e => {
   if (b) { state.ruleCat = b.dataset.rcat; renderRuleCats(); renderRuleList(); }
 });
 
-/* ---------------- 首页搜索栏与栏目 ---------------- */
+/* ---------------- 全应用搜索栏与首页栏目 ---------------- */
+const APP_SEARCH_ITEMS = [
+  { icon: '🏠', title: '首页 · FIBA 2026 规则速查', desc: '28 条条款、2026 新规速览与官方文件', kw: '首页 规则 速查 fiba 2026 条款 官方文件', view: 'home', channel: 'fiba' },
+  { icon: '🏀', title: 'CBA 赛事', desc: 'CBA 联赛执裁专区与快捷入口', kw: 'cba 联赛 职业 中国男子篮球', view: 'home', channel: 'cba' },
+  { icon: '🏆', title: '其他赛事', desc: '国际赛事、WCBA / NBL、校园与业余联赛', kw: '其他赛事 国际 wcba nbl 校园 业余 联赛', view: 'home', channel: 'other' },
+  { icon: '📊', title: '比赛控制台', desc: '记分、节次、球队名称与重置', kw: '赛况 比赛 记分 比分 得分 加分 球队 重置', view: 'game' },
+  { icon: '⏱️', title: '比赛计时钟', desc: '单节 10:00，开始 / 暂停 / 复位', kw: '比赛钟 比赛计时 10:00 节次 q1 q2 q3 q4 加时', view: 'game', anchor: '#gameClock' },
+  { icon: '⏱️', title: '24 / 14 秒进攻计时钟', desc: 'Art. 29 进攻计时，顶栏同步显示', kw: '24秒 14秒 进攻钟 进攻计时 进攻时间 shot clock', view: 'game', anchor: '#shotClock' },
+  { icon: '⏲️', title: '8 / 5 / 3 秒辅助计时', desc: '过中线、紧逼/罚球、限制区', kw: '8秒 5秒 3秒 辅助计时 过中线 紧逼 罚球 限制区', view: 'game', anchor: '#helper8' },
+  { icon: '📋', title: '全队犯规与罚球状态', desc: '单节第 5 次起 2 罚、暂停次数', kw: '全队犯规 罚球状态 bonus 暂停 第5次', view: 'game', anchor: '#teamFoulsA' },
+  { icon: '👤', title: '队员犯规登记', desc: '5 犯 / 2×C1 / 2×FL / C1+FL 驱逐预警', kw: '队员犯规 登记 驱逐 5犯 c1 c2 di fl gd', view: 'game', anchor: '#pfList' },
+  { icon: '📷', title: '摄像头取证与参考线', desc: '取景、前后摄、手电筒、参考线、抓拍录像', kw: '镜头 摄像头 取景 抓拍 录像 参考线 三分线 限制区 中线 全场 手电筒 前后摄 导入', view: 'decisions', anchor: '#cameraFrame' },
+  { icon: '⚖️', title: '判罚决策助手', desc: '按现场观察逐步选择，输出条款与罚则', kw: '判罚 决策树 情形 违例 犯规 决策助手', view: 'decisions', anchor: '#decisionList' },
+  { icon: '🎞️', title: '取证回放与判罚日志', desc: '慢放标注、媒体库、比赛事件与报告导出', kw: '回放 慢放 标注 媒体 日志 报告 导出 事件', view: 'replay' },
+  { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'replay', anchor: '.irs-card' },
+  { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 装备 哨子 篮球 购物 器材', view: 'shop' },
+  { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
+];
+
+function switchHomeChannel(channel) {
+  state.homeChannel = channel;
+  $$('#homeTabs .home-tab').forEach(t => {
+    const on = t.dataset.channel === channel;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $$('.channel-pane').forEach(p => p.classList.toggle('active', p.id === 'channel-' + channel));
+}
+
 function renderHomeSearch() {
   const q = state.homeQuery.trim().toLowerCase();
   const results = $('#homeSearchResults');
@@ -576,9 +604,15 @@ function renderHomeSearch() {
     (r.article + r.title + r.summary + r.keyPoints.join(' ')).toLowerCase().includes(q));
   const decisions = DECISIONS.filter(d =>
     (d.title + d.article + d.badge + d.hint + Object.values(d.outcomes).map(o => o.verdict).join(' ')).toLowerCase().includes(q));
-  $('#homeSearchCount').textContent = `${rules.length} 条规则 · ${decisions.length} 个判罚情形`;
-  $('#searchRuleList').innerHTML = rules.length ? rules.map(ruleCardHtml).join('') : '<div class="empty">没有匹配的条款</div>';
-  $('#searchDecisionList').innerHTML = decisions.length ? decisions.map(d => `
+  const features = APP_SEARCH_ITEMS.filter(f =>
+    (f.title + ' ' + f.desc + ' ' + f.kw).toLowerCase().includes(q));
+  $('#homeSearchCount').textContent = `${rules.length} 条规则 · ${decisions.length} 个判罚情形 · ${features.length} 个功能入口`;
+  $('#sgRules').hidden = !rules.length;
+  $('#sgDecisions').hidden = !decisions.length;
+  $('#sgFeatures').hidden = !features.length;
+  $('#searchEmpty').hidden = !!(rules.length || decisions.length || features.length);
+  $('#searchRuleList').innerHTML = rules.map(ruleCardHtml).join('');
+  $('#searchDecisionList').innerHTML = decisions.map(d => `
     <div class="decision-card" data-decision="${d.id}">
       <div class="decision-top">
         <span class="decision-title">${escapeHtml(d.title)}</span>
@@ -586,7 +620,13 @@ function renderHomeSearch() {
         ${d.changed ? '<span class="badge new">2026</span>' : ''}
       </div>
       <div class="decision-hint">${escapeHtml(d.hint)}${d.badge ? ' · ' + escapeHtml(d.badge) : ''}</div>
-    </div>`).join('') : '<div class="empty">没有匹配的判罚情形</div>';
+    </div>`).join('');
+  $('#searchFeatureList').innerHTML = features.map(f => `
+    <button class="feature-item" data-feature="${APP_SEARCH_ITEMS.indexOf(f)}">
+      <span class="feature-icon">${f.icon}</span>
+      <span class="feature-text"><b>${escapeHtml(f.title)}</b><small>${escapeHtml(f.desc)}</small></span>
+      <span class="feature-arrow">›</span>
+    </button>`).join('');
 }
 function clearHomeSearch() {
   state.homeQuery = '';
@@ -600,17 +640,22 @@ $('#searchDecisionList').addEventListener('click', e => {
   const c = e.target.closest('[data-decision]');
   if (c) openDecision(c.dataset.decision);
 });
+$('#searchFeatureList').addEventListener('click', e => {
+  const b = e.target.closest('[data-feature]');
+  if (!b) return;
+  const f = APP_SEARCH_ITEMS[+b.dataset.feature];
+  if (!f) return;
+  clearHomeSearch();
+  if (f.channel) switchHomeChannel(f.channel);
+  switchView(f.view);
+  if (f.anchor) setTimeout(() => $(f.anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+});
 $('#homeTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-channel]');
-  if (!b) return;
-  state.homeChannel = b.dataset.channel;
-  $$('#homeTabs .home-tab').forEach(t => {
-    const on = t === b;
-    t.classList.toggle('active', on);
-    t.setAttribute('aria-selected', on ? 'true' : 'false');
-  });
-  $$('.channel-pane').forEach(p => p.classList.toggle('active', p.id === 'channel-' + state.homeChannel));
-  if (state.homeQuery) clearHomeSearch();
+  if (b) {
+    switchHomeChannel(b.dataset.channel);
+    if (state.homeQuery) clearHomeSearch();
+  }
 });
 $('#homeChannels').addEventListener('click', e => {
   const b = e.target.closest('[data-jump]');
