@@ -1,0 +1,872 @@
+import { RULES, RULE_CATEGORIES, RULE_META, CHANGES_2026 } from './data/rules.js';
+import { DECISIONS, DECISION_CATEGORIES } from './data/decisions.js';
+import { store, local } from './lib/db.js';
+import { uid, escapeHtml, fmtClock, fmtTime, downloadBlob, blobToDataUrl, tone, vibrate, debounce } from './lib/utils.js';
+import { CameraController, Annotator } from './camera.js';
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => [...document.querySelectorAll(sel)];
+
+const DEFAULT_GAME = {
+  teamA: 'A 队', teamB: 'B 队', scoreA: 0, scoreB: 0, quarter: 1,
+  gameClock: 600, gameRunning: false, shotClock: 24, shotRunning: false,
+  foulsA: 0, foulsB: 0, toA: 5, toB: 5, playerFouls: [],
+};
+
+const state = {
+  view: 'camera',
+  game: { ...DEFAULT_GAME, ...local.get('game', {}) },
+  media: [],
+  events: [],
+  settings: local.get('settings', { visionUrl: '', visionKey: '', visionModel: '' }),
+  decisionCat: 'all', decisionQuery: '',
+  ruleCat: 'all', ruleQuery: '',
+  mediaFilter: 'all',
+  helpers: { 8: { left: 8, running: false }, 5: { left: 5, running: false }, 3: { left: 3, running: false } },
+  activeDecision: null,
+  decisionStep: null,
+  decisionPath: [],
+  lastTick: Date.now(),
+};
+
+const urlCache = new Map();
+const cam = new CameraController($('#cameraVideo'), $('#overlayCanvas'));
+let activeMediaId = null;
+
+function mediaUrl(id, blob) {
+  if (!urlCache.has(id)) urlCache.set(id, URL.createObjectURL(blob));
+  return urlCache.get(id);
+}
+
+function replaceMediaBlob(m, blob) {
+  if (urlCache.has(m.id)) { URL.revokeObjectURL(urlCache.get(m.id)); urlCache.delete(m.id); }
+  m.blob = blob;
+  m.mime = blob.type;
+}
+
+function snapshot() {
+  const g = state.game;
+  return {
+    quarter: g.quarter, gameClock: fmtClock(g.gameClock), shotClock: g.shotClock,
+    scoreA: g.scoreA, scoreB: g.scoreB, teamA: g.teamA, teamB: g.teamB,
+  };
+}
+
+function quarterName(q) {
+  if (q <= 4) return `第 ${q} 节`;
+  return `加时 ${q - 4}`;
+}
+
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, 2400);
+}
+
+function saveGame() { local.set('game', state.game); }
+
+/* ---------------- 导航与 HUD ---------------- */
+function switchView(view) {
+  state.view = view;
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
+  if (view !== 'camera') cam.resizeOverlay();
+  if (view === 'replay') renderReplay();
+  if (view === 'decisions') renderDecisionList();
+  if (view === 'rules') renderRuleList();
+}
+
+function renderHud() {
+  const g = state.game;
+  $('#gameClockPill').textContent = `Q${g.quarter} ${fmtClock(g.gameClock)}`;
+  $('#hudClock').textContent = `${fmtClock(g.gameClock)} / ${Math.ceil(g.shotClock)}`;
+  $('#camStatus').textContent = cam.stream
+    ? `取景中 · ${cam.facing === 'environment' ? '后置' : '前置'} · 参考线仅作辅助`
+    : '待机 · 视觉参考线仅作辅助';
+}
+
+/* ---------------- 时钟循环 ---------------- */
+function tick() {
+  const now = Date.now();
+  const dt = Math.min((now - state.lastTick) / 1000, 1);
+  state.lastTick = now;
+  let changed = false;
+  const g = state.game;
+
+  if (g.gameRunning) {
+    g.gameClock = Math.max(0, g.gameClock - dt);
+    changed = true;
+    if (g.gameClock <= 0) {
+      g.gameRunning = false;
+      tone(520, 0.35); vibrate(120);
+      toast('本节比赛时间到');
+    }
+  }
+  if (g.shotRunning) {
+    g.shotClock = Math.max(0, g.shotClock - dt);
+    changed = true;
+    if (g.shotClock <= 0) {
+      g.shotRunning = false;
+      tone(660, 0.35); vibrate(120);
+      toast('24 秒进攻时间到');
+    }
+  }
+  for (const sec of [8, 5, 3]) {
+    const h = state.helpers[sec];
+    if (h.running) {
+      h.left = Math.max(0, h.left - dt);
+      changed = true;
+      if (h.left <= 0) {
+        h.running = false;
+        tone(760, 0.25); vibrate(80);
+        toast(`${sec} 秒辅助计时结束`);
+      }
+    }
+  }
+  if (changed) { renderClocks(); renderHud(); }
+}
+setInterval(tick, 200);
+
+function renderClocks() {
+  const g = state.game;
+  $('#gameClock').textContent = fmtClock(g.gameClock);
+  $('#shotClock').textContent = String(Math.ceil(g.shotClock));
+  $('#gameClock').classList.toggle('urgent', g.gameClock > 0 && g.gameClock <= 60 && g.gameRunning);
+  $('#shotClock').classList.toggle('urgent', g.shotClock > 0 && g.shotClock <= 5 && g.shotRunning);
+  for (const sec of [8, 5, 3]) {
+    const h = state.helpers[sec];
+    $('#helper' + sec).textContent = Math.ceil(h.left);
+    $(`.helper-btn[data-sec="${sec}"]`).classList.toggle('running', h.running);
+  }
+}
+
+function renderGame() {
+  const g = state.game;
+  $('#teamAName').value = g.teamA;
+  $('#teamBName').value = g.teamB;
+  $('#scoreA').textContent = g.scoreA;
+  $('#scoreB').textContent = g.scoreB;
+  $('#quarterLabel').textContent = quarterName(g.quarter);
+  $$('#quarterRow button').forEach(b => b.classList.toggle('active', +b.dataset.q === g.quarter));
+  $('#btnGameToggle').textContent = g.gameRunning ? '暂停' : '开始';
+  $('#btnShotToggle').textContent = g.shotRunning ? '暂停' : '开始';
+  $('#foulTeamA').textContent = g.teamA;
+  $('#foulTeamB').textContent = g.teamB;
+  $('#bonusA').textContent = `${g.foulsA}犯`;
+  $('#bonusB').textContent = `${g.foulsB}犯`;
+  $('#teamFoulsA').textContent = g.foulsA;
+  $('#teamFoulsB').textContent = g.foulsB;
+  $('#bonusBadgeA').textContent = g.foulsA >= 4 ? '罚球状态' : '未罚球';
+  $('#bonusBadgeB').textContent = g.foulsB >= 4 ? '罚球状态' : '未罚球';
+  $('#bonusBadgeA').classList.toggle('on', g.foulsA >= 4);
+  $('#bonusBadgeB').classList.toggle('on', g.foulsB >= 4);
+  $('#toA').textContent = g.toA;
+  $('#toB').textContent = g.toB;
+  $('#pfTeam option[value="A"]').textContent = g.teamA;
+  $('#pfTeam option[value="B"]').textContent = g.teamB;
+  renderClocks();
+  renderPlayerFouls();
+}
+
+function renderPlayerFouls() {
+  const g = state.game;
+  const box = $('#pfList');
+  if (!g.playerFouls.length) {
+    box.innerHTML = '<div class="empty" style="padding:12px">暂无队员犯规记录</div>';
+    return;
+  }
+  const counts = {};
+  for (const f of g.playerFouls) {
+    const k = `${f.team}#${f.number}`;
+    counts[k] ??= { team: f.team, number: f.number, P: 0, C1: 0, C2: 0, DI: 0, FL: 0, GD: 0 };
+    counts[k][f.type] = (counts[k][f.type] || 0) + 1;
+  }
+  box.innerHTML = Object.values(counts).reverse().map(c => {
+    const total = c.P + c.C1 + c.C2 + c.DI + c.FL + c.GD;
+    const reasons = [];
+    if (total >= 5) reasons.push('5 犯离场');
+    if (c.C1 >= 2) reasons.push('2×C1 驱逐');
+    if (c.FL >= 2) reasons.push('2×FL 驱逐');
+    if (c.C1 >= 1 && c.FL >= 1) reasons.push('C1+FL 驱逐');
+    if (c.GD >= 1) reasons.push('GD 驱逐');
+    const teamName = c.team === 'A' ? g.teamA : g.teamB;
+    return `<div class="pf-item">
+      <span><b>${escapeHtml(teamName)} #${c.number}</b></span>
+      <span>P${c.P} · C1:${c.C1} · C2:${c.C2} · DI:${c.DI} · FL:${c.FL}</span>
+      ${reasons.length ? `<span class="pf-eject">⚠ ${reasons.join(' / ')}</span>` : '<span style="margin-left:auto;color:var(--muted)">共 ' + total + ' 犯</span>'}
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- 事件与媒体 ---------------- */
+async function addEvent({ title, article = '', detail = '', mediaId = null, type = 'info' }) {
+  const ev = {
+    id: uid('log'), createdAt: Date.now(), quarter: state.game.quarter,
+    gameClock: fmtClock(state.game.gameClock), title, article, detail, mediaId, type,
+  };
+  state.events.unshift(ev);
+  await store.putEvent(ev);
+  renderEvents();
+  return ev;
+}
+
+function renderFilmstrip() {
+  $('#mediaCount').textContent = state.media.length;
+  const box = $('#filmstrip');
+  if (!state.media.length) {
+    box.innerHTML = '<div class="empty" style="padding:12px">尚无抓拍或录像，点击快门开始取证</div>';
+    return;
+  }
+  box.innerHTML = state.media.slice(0, 12).map(m => `
+    <div class="strip-item" data-media="${m.id}">
+      ${m.type === 'image'
+        ? `<img src="${mediaUrl(m.id, m.blob)}" alt="抓拍" />`
+        : `<video src="${mediaUrl(m.id, m.blob)}" muted preload="metadata"></video>`}
+      <span class="strip-badge">${m.type === 'image' ? '📷' : '▶'} ${fmtTime(m.createdAt)}</span>
+    </div>`).join('');
+}
+
+function renderReplay() {
+  renderMediaGrid();
+  renderEvents();
+}
+
+function renderMediaGrid() {
+  const f = state.mediaFilter;
+  const list = state.media.filter(m => f === 'all' || m.type === f);
+  const box = $('#mediaGrid');
+  if (f === 'event') {
+    box.innerHTML = '';
+    return;
+  }
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">暂无匹配的取证素材</div>';
+    return;
+  }
+  box.innerHTML = list.map(m => `
+    <div class="media-tile" data-media="${m.id}">
+      <div class="thumb">
+        ${m.type === 'image'
+          ? `<img src="${mediaUrl(m.id, m.blob)}" alt="取证画面" />`
+          : `<video src="${mediaUrl(m.id, m.blob)}" muted preload="metadata"></video><span class="play-badge">▶ 慢放</span>`}
+      </div>
+      <div class="meta">
+        <b>${escapeHtml(m.title || (m.type === 'image' ? '现场抓拍' : '现场录像'))}</b>
+        Q${m.quarter} · ${m.gameClock} · ${fmtTime(m.createdAt)}
+      </div>
+    </div>`).join('');
+}
+
+function renderEvents() {
+  $('#eventCount').textContent = state.events.length;
+  const box = $('#eventList');
+  if (!state.events.length) {
+    box.innerHTML = '<div class="empty">暂无判罚记录；在「判罚」页完成决策后可一键记录</div>';
+    return;
+  }
+  box.innerHTML = state.events.map(e => `
+    <div class="event-item">
+      <span class="ev-time">${fmtTime(e.createdAt)}</span>
+      <div class="ev-body">
+        <b>${escapeHtml(e.title)} ${e.mediaId ? '📎' : ''}</b>
+        <small>Q${e.quarter} · 比赛钟 ${e.gameClock}${e.article ? ' · ' + escapeHtml(e.article) : ''}${e.detail ? ' · ' + escapeHtml(e.detail) : ''}</small>
+      </div>
+      ${e.mediaId ? `<button class="mini-btn" data-open-media="${e.mediaId}">查看</button>` : ''}
+    </div>`).join('');
+}
+
+async function saveMedia(blob, type, title = '') {
+  if (!blob || !blob.size) { toast('未获取到媒体数据'); return null; }
+  const rec = {
+    id: uid('ev'), type, blob, mime: blob.type, name: title || (type === 'image' ? 'capture' : 'clip'),
+    createdAt: Date.now(), title, ...snapshot(),
+  };
+  state.media.unshift(rec);
+  await store.putMedia(rec);
+  renderFilmstrip();
+  renderMediaGrid();
+  return rec;
+}
+
+function drawWatermark(ctx, w, h) {
+  const s = snapshot();
+  const text = `FIBA 2026 · Q${s.quarter} ${s.gameClock} · ${s.teamA} ${s.scoreA}:${s.scoreB} ${s.teamB} · ${fmtTime(Date.now())}`;
+  ctx.save();
+  const size = Math.max(14, Math.round(w * 0.017));
+  ctx.font = `600 ${size}px system-ui, sans-serif`;
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(0,0,0,0.62)';
+  ctx.fillRect(12, h - size - 24, tw + 20, size + 14);
+  ctx.fillStyle = '#ffd2ae';
+  ctx.fillText(text, 22, h - 18);
+  ctx.restore();
+}
+
+/* ---------------- 摄像头操作 ---------------- */
+cam.onStatus = info => {
+  if (info.active !== undefined) $('#camEmpty').hidden = info.active;
+  if (info.recording !== undefined) {
+    $('#btnRecord').classList.toggle('rec-on', !!info.recording);
+    $('#btnRecord').textContent = info.recording ? '⏹' : '⏺';
+    $('#hudRec').hidden = !info.recording;
+    if (!info.recording) $('#hudRecTime').textContent = '00:00';
+  }
+  if (info.torch !== undefined) $('#btnTorch').classList.toggle('on', !!info.torch);
+  renderHud();
+};
+cam.onRecTick = sec => { $('#hudRecTime').textContent = fmtClock(sec); };
+
+async function startCamera() {
+  try {
+    await cam.start();
+    toast('摄像头已开启');
+  } catch (e) {
+    toast('无法开启摄像头：' + (e.message || '请检查权限或 HTTPS'));
+    $('#camEmpty').hidden = false;
+  }
+}
+
+$('#btnStartCam').addEventListener('click', startCamera);
+$('#btnSwitchCam').addEventListener('click', async () => {
+  cam.facing = cam.facing === 'environment' ? 'user' : 'environment';
+  if (cam.stream) await startCamera();
+  else toast('已切换目标镜头，开启摄像头后生效');
+});
+$('#btnTorch').addEventListener('click', async () => {
+  try {
+    const on = await cam.toggleTorch();
+    if (!on) toast('当前设备不支持手电筒控制');
+  } catch { toast('手电筒切换失败'); }
+});
+$('#btnCapture').addEventListener('click', async () => {
+  const blob = await new Promise(resolve => {
+    const w = cam.video.videoWidth || 1280, h = cam.video.videoHeight || 720;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    if (cam.stream && cam.video.readyState >= 2) ctx.drawImage(cam.video, 0, 0, w, h);
+    else { ctx.fillStyle = '#0d1422'; ctx.fillRect(0, 0, w, h); }
+    cam.drawOverlay(ctx, w, h);
+    drawWatermark(ctx, w, h);
+    c.toBlob(resolve, 'image/jpeg', 0.92);
+  });
+  const rec = await saveMedia(blob, 'image', '现场抓拍');
+  if (rec) { tone(980, 0.07); vibrate(20); toast('已抓拍并保存，可点击缩略图标注'); }
+});
+$('#btnRecord').addEventListener('click', async () => {
+  if (cam.recorder && cam.recorder.state !== 'inactive') {
+    const blob = await cam.stopRecording();
+    const rec = await saveMedia(blob, 'video', '现场回放片段');
+    if (rec) toast('录像已保存，可在回放页慢放核查');
+  } else {
+    if (!cam.stream) return toast('请先开启摄像头，或导入视频文件');
+    try { cam.startRecording(); toast('开始录制回放片段'); }
+    catch (e) { toast('录制失败：' + e.message); }
+  }
+});
+
+function triggerImport() { $('#fileImport').click(); }
+$('#btnImportMedia').addEventListener('click', triggerImport);
+$('#btnImportMediaEmpty').addEventListener('click', triggerImport);
+$('#fileImport').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  if (file.size > 150 * 1024 * 1024) return toast('文件超过 150MB，请裁剪后再导入');
+  const type = file.type.startsWith('video') ? 'video' : file.type.startsWith('image') ? 'image' : null;
+  if (!type) return toast('请选择图片或视频文件');
+  const rec = await saveMedia(file, type, file.name.replace(/\.[^.]+$/, '').slice(0, 40));
+  if (rec) {
+    if (type === 'image') {
+      const img = new Image(); img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0); drawWatermark(ctx, c.width, c.height);
+        c.toBlob(async b => { replaceMediaBlob(rec, b); await store.putMedia(rec); renderFilmstrip(); renderMediaGrid(); }, 'image/jpeg', 0.92);
+      };
+      img.src = mediaUrl(rec.id, file);
+    }
+    toast('已导入取证素材');
+  }
+});
+
+$$('#guideRow .chip').forEach(btn => btn.addEventListener('click', () => {
+  $$('#guideRow .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  cam.setGuide(btn.dataset.guide);
+}));
+$('#calScale').addEventListener('input', e => cam.setCalibration({ scale: +e.target.value }));
+$('#calX').addEventListener('input', e => cam.setCalibration({ offsetX: +e.target.value }));
+$('#calY').addEventListener('input', e => cam.setCalibration({ offsetY: +e.target.value }));
+
+/* ---------------- 决策树 ---------------- */
+function renderDecisionCats() {
+  $('#decisionCats').innerHTML = DECISION_CATEGORIES.map(c =>
+    `<button class="chip ${state.decisionCat === c.id ? 'active' : ''}" data-dcat="${c.id}">${c.label}</button>`).join('');
+}
+function renderDecisionList() {
+  const q = state.decisionQuery.trim().toLowerCase();
+  const list = DECISIONS.filter(d => {
+    if (state.decisionCat !== 'all' && d.category !== state.decisionCat) return false;
+    if (!q) return true;
+    return (d.title + d.article + d.badge + d.hint + Object.values(d.outcomes).map(o => o.verdict).join(' ')).toLowerCase().includes(q);
+  });
+  $('#decisionList').innerHTML = list.length ? list.map(d => `
+    <div class="decision-card" data-decision="${d.id}">
+      <div class="decision-top">
+        <span class="decision-title">${escapeHtml(d.title)}</span>
+        <span class="badge article">${escapeHtml(d.article)}</span>
+        ${d.changed ? '<span class="badge new">2026</span>' : ''}
+      </div>
+      <div class="decision-hint">${escapeHtml(d.hint)}${d.badge ? ' · ' + escapeHtml(d.badge) : ''}</div>
+    </div>`).join('') : '<div class="empty">没有匹配的判罚情形</div>';
+}
+$('#decisionCats').addEventListener('click', e => {
+  const b = e.target.closest('[data-dcat]');
+  if (b) { state.decisionCat = b.dataset.dcat; renderDecisionCats(); renderDecisionList(); }
+});
+$('#decisionSearch').addEventListener('input', debounce(e => { state.decisionQuery = e.target.value; renderDecisionList(); }, 120));
+$('#decisionList').addEventListener('click', e => {
+  const c = e.target.closest('[data-decision]');
+  if (c) openDecision(c.dataset.decision);
+});
+
+function openDecision(id) {
+  const d = DECISIONS.find(x => x.id === id);
+  if (!d) return;
+  state.activeDecision = d;
+  state.decisionStep = d.start;
+  state.decisionPath = [];
+  renderDecisionStep();
+  openModal();
+}
+
+function renderDecisionStep() {
+  const d = state.activeDecision;
+  if (!d) return;
+  const step = d.steps[state.decisionStep];
+  if (!step) return showOutcome();
+  const pct = Math.min(100, 20 + state.decisionPath.length * 25);
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head">
+      <h3>${escapeHtml(d.title)} <span class="badge article">${escapeHtml(d.article)}</span></h3>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="step-progress"><i style="width:${pct}%"></i></div>
+    <div class="mini-label">第 ${state.decisionPath.length + 1} 步 · 依据 FIBA 2026 v1.1</div>
+    <div class="step-q">${escapeHtml(step.q)}</div>
+    <div>${step.options.map((o, i) => `
+      <button class="option-btn" data-opt="${i}"><span>${escapeHtml(o.label)}</span><span class="arrow">›</span></button>`).join('')}
+    </div>
+    <div class="modal-actions">
+      ${state.decisionPath.length ? '<button class="btn ghost" data-back>← 上一步</button>' : ''}
+      <button class="btn ghost" data-close>关闭</button>
+    </div>`;
+}
+
+function showOutcome() {
+  const d = state.activeDecision;
+  const key = state.decisionStep;
+  const o = d.outcomes[key];
+  if (!o) return;
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head">
+      <h3>判罚结论 <span class="badge article">${escapeHtml(d.title)}</span></h3>
+      <button class="modal-close" data-close>×</button>
+    </div>
+    <div class="outcome verdict-${o.severity || 'info'}">
+      <span class="badge ${d.changed ? 'new' : ''}">${escapeHtml(o.article)}</span>
+      <h3>${escapeHtml(o.verdict)}</h3>
+      <div class="outcome-row"><b>罚则</b><span>${escapeHtml(o.penalty)}</span></div>
+      <div class="outcome-row"><b>进攻钟</b><span>${escapeHtml(o.shotClock || '按规则处理')}</span></div>
+      ${o.note ? `<div class="outcome-note">${escapeHtml(o.note)}</div>` : ''}
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" data-log-outcome>记录到日志</button>
+      <button class="btn ghost" data-back>← 重新选择</button>
+      <button class="btn ghost" data-close>关闭</button>
+    </div>`;
+}
+
+$('#modalSheet').addEventListener('click', async e => {
+  const opt = e.target.closest('[data-opt]');
+  if (opt && state.activeDecision) {
+    const d = state.activeDecision;
+    const step = d.steps[state.decisionStep];
+    const chosen = step.options[+opt.dataset.opt];
+    state.decisionPath.push({ step: state.decisionStep, label: chosen.label });
+    state.decisionStep = chosen.to.startsWith('@') ? chosen.to.slice(1) : chosen.to;
+    renderDecisionStep();
+    return;
+  }
+  if (e.target.closest('[data-back]')) {
+    const last = state.decisionPath.pop();
+    if (last) { state.decisionStep = last.step; renderDecisionStep(); }
+    return;
+  }
+  if (e.target.closest('[data-log-outcome]')) {
+    const d = state.activeDecision;
+    const o = d.outcomes[state.decisionStep];
+    const pathText = state.decisionPath.map(p => p.label).join(' → ');
+    await addEvent({ title: o.verdict, article: o.article, detail: `${d.title}：${pathText}`, type: o.severity });
+    toast('已记录到比赛事件日志');
+    closeModal();
+    return;
+  }
+  if (e.target.closest('[data-close]')) closeModal();
+});
+
+/* ---------------- 规则速查 ---------------- */
+function renderRuleCats() {
+  $('#ruleCats').innerHTML = RULE_CATEGORIES.map(c =>
+    `<button class="chip ${state.ruleCat === c.id ? 'active' : ''}" data-rcat="${c.id}">${c.label}</button>`).join('');
+}
+function renderRuleList() {
+  const q = state.ruleQuery.trim().toLowerCase();
+  const list = RULES.filter(r => {
+    if (state.ruleCat === 'change2026' && !r.changed) return false;
+    if (!['all', 'change2026'].includes(state.ruleCat) && r.category !== state.ruleCat) return false;
+    if (!q) return true;
+    return (r.article + r.title + r.summary + r.keyPoints.join(' ')).toLowerCase().includes(q);
+  });
+  $('#ruleList').innerHTML = list.length ? list.map(r => `
+    <div class="rule-card">
+      <div class="rule-title">
+        <span class="badge article">${escapeHtml(r.article)}</span>
+        <span>${escapeHtml(r.title)}</span>
+        ${r.changed ? '<span class="badge new">2026 变化</span>' : ''}
+      </div>
+      <p class="rule-summary">${escapeHtml(r.summary)}</p>
+      <ul class="rule-points">${r.keyPoints.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+    </div>`).join('') : '<div class="empty">没有匹配的条款</div>';
+}
+$('#changesBanner').innerHTML = `
+  <h3>⚡ FIBA 2026 核心变化（2026-10-01 生效）</h3>
+  ${CHANGES_2026.map(c => `<div class="change-item"><b>[${escapeHtml(c.tag)}] ${escapeHtml(c.title)}</b><p>${escapeHtml(c.detail)} <span style="color:var(--accent-2)">${escapeHtml(c.ref)}</span></p></div>`).join('')}`;
+$('#ruleCats').addEventListener('click', e => {
+  const b = e.target.closest('[data-rcat]');
+  if (b) { state.ruleCat = b.dataset.rcat; renderRuleCats(); renderRuleList(); }
+});
+$('#ruleSearch').addEventListener('input', debounce(e => { state.ruleQuery = e.target.value; renderRuleList(); }, 120));
+$('#linkOfficialPdf').href = RULE_META.officialPdf;
+$('#linkInterpPdf').href = RULE_META.interpretationsPdf;
+$('#linkChanges').href = RULE_META.changesPage;
+
+/* ---------------- 赛况交互 ---------------- */
+$$('.score-btns button').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.team === 'A' ? 'scoreA' : 'scoreB';
+  state.game[k] = Math.max(0, state.game[k] + +b.dataset.pts);
+  saveGame(); renderGame(); renderHud();
+}));
+$('#teamAName').addEventListener('input', e => { state.game.teamA = e.target.value; saveGame(); renderPlayerFouls(); });
+$('#teamBName').addEventListener('input', e => { state.game.teamB = e.target.value; saveGame(); renderPlayerFouls(); });
+$('#quarterRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]');
+  if (!b) return;
+  state.game.quarter = +b.dataset.q;
+  state.game.gameClock = 600; state.game.gameRunning = false;
+  state.game.shotClock = 24; state.game.shotRunning = false;
+  state.game.foulsA = 0; state.game.foulsB = 0; // 全队犯规每节归零（Art. 42）
+  saveGame(); renderGame(); renderHud();
+  toast(`已切换至 ${quarterName(state.game.quarter)}，全队犯规归零`);
+});
+$('#btnGameToggle').addEventListener('click', () => {
+  state.game.gameRunning = !state.game.gameRunning; state.lastTick = Date.now();
+  saveGame(); renderGame();
+});
+$('#btnGameReset').addEventListener('click', () => {
+  state.game.gameClock = 600; state.game.gameRunning = false;
+  state.game.shotClock = 24; state.game.shotRunning = false;
+  saveGame(); renderGame(); renderHud();
+});
+$('#btnShotToggle').addEventListener('click', () => {
+  state.game.shotRunning = !state.game.shotRunning; state.lastTick = Date.now();
+  saveGame(); renderGame();
+});
+$$('[data-shot]').forEach(b => b.addEventListener('click', () => {
+  state.game.shotClock = +b.dataset.shot;
+  state.game.shotRunning = false;
+  saveGame(); renderGame(); renderHud();
+  toast(`进攻钟设为 ${b.dataset.shot} 秒`);
+}));
+$$('.helper-btn').forEach(b => b.addEventListener('click', () => {
+  const sec = +b.dataset.sec;
+  const h = state.helpers[sec];
+  if (h.running) { h.running = false; }
+  else { h.left = sec; h.running = true; }
+  renderGame();
+}));
+$$('[data-foul-team]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.foulTeam === 'A' ? 'foulsA' : 'foulsB';
+  state.game[k] = Math.max(0, Math.min(99, state.game[k] + +b.dataset.foulDelta));
+  saveGame(); renderGame();
+}));
+$$('[data-to]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.to === 'A' ? 'toA' : 'toB';
+  state.game[k] = Math.max(0, state.game[k] + +b.dataset.delta);
+  saveGame(); renderGame();
+}));
+$('#btnAddPlayerFoul').addEventListener('click', async () => {
+  const team = $('#pfTeam').value;
+  const number = Math.max(1, Math.min(99, +$('#pfNumber').value || 0));
+  const type = $('#pfType').value;
+  if (!number) return toast('请输入队员号码');
+  state.game.playerFouls.push({ id: uid('pf'), team, number, type, ts: Date.now() });
+  saveGame(); renderPlayerFouls();
+  const list = state.game.playerFouls.filter(f => f.team === team && f.number === number);
+  const total = list.length;
+  const c1 = list.filter(f => f.type === 'C1').length;
+  const fl = list.filter(f => f.type === 'FL').length;
+  const gd = list.filter(f => f.type === 'GD').length;
+  const eject = total >= 5 || c1 >= 2 || fl >= 2 || (c1 && fl) || gd;
+  const teamName = team === 'A' ? state.game.teamA : state.game.teamB;
+  const label = { P: '侵人犯规', C1: '1 类技术犯规', C2: '2 类技术犯规', DI: '阻断犯规 DI', FL: '恶意犯规 FL', GD: '取消比赛资格' }[type];
+  await addEvent({
+    title: `${teamName} #${number} ${label}`,
+    article: { P: 'Art. 34', C1: 'Art. 36.2', C2: 'Art. 36.3', DI: 'Art. 37', FL: 'Art. 38', GD: 'Art. 39' }[type],
+    detail: eject ? '⚠ 触发取消比赛资格' : `个人累计 ${total} 犯`,
+    type: eject ? 'eject' : 'personal',
+  });
+  if (eject) { tone(300, 0.4); toast(`⚠ ${teamName} #${number} 已触发取消比赛资格`); }
+  else toast(`已登记 ${teamName} #${number} ${label}`);
+});
+$('#btnResetGame').addEventListener('click', () => {
+  if (!confirm('重置比分、计时与犯规记录？取证媒体和事件日志会保留。')) return;
+  state.game = { ...DEFAULT_GAME };
+  saveGame(); renderGame(); renderHud(); toast('比赛控制台已重置');
+});
+
+/* ---------------- 回放与媒体详情 ---------------- */
+$('#btnGoReplay').addEventListener('click', () => switchView('replay'));
+$('#mediaFilter').addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]');
+  if (b) {
+    state.mediaFilter = b.dataset.filter;
+    $$('#mediaFilter .chip').forEach(c => c.classList.toggle('active', c === b));
+    renderMediaGrid();
+  }
+});
+$('#filmstrip').addEventListener('click', e => {
+  const item = e.target.closest('[data-media]');
+  if (item) openMediaModal(item.dataset.media);
+});
+$('#mediaGrid').addEventListener('click', e => {
+  const item = e.target.closest('[data-media]');
+  if (item) openMediaModal(item.dataset.media);
+});
+$('#eventList').addEventListener('click', e => {
+  const b = e.target.closest('[data-open-media]');
+  if (b) openMediaModal(b.dataset.openMedia);
+});
+
+function openModal() { $('#modal').hidden = false; }
+function closeModal() { $('#modal').hidden = true; $('#modalSheet').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+async function openMediaModal(id) {
+  const m = state.media.find(x => x.id === id);
+  if (!m) return toast('媒体已不存在');
+  activeMediaId = id;
+  openModal();
+  const src = mediaUrl(m.id, m.blob);
+  if (m.type === 'image') {
+    $('#modalSheet').innerHTML = `
+      <div class="modal-head"><h3>抓拍标注 · Q${m.quarter} ${m.gameClock}</h3><button class="modal-close" data-close>×</button></div>
+      <div class="annotate-tools">
+        <button data-tool="circle" class="active">⭕ 圈注</button>
+        <button data-tool="arrow">➡ 箭头</button>
+        <button data-tool="pen">✏️ 画笔</button>
+        <button data-undo>↩ 撤销</button>
+        <button data-clear>🗑 清空</button>
+      </div>
+      <canvas id="annotateCanvas"></canvas>
+      <div class="field" style="margin-top:10px"><label>判罚标签 / 备注</label><input id="mediaLabel" value="${escapeHtml(m.title || '')}" placeholder="如：走步违例 Art. 25" /></div>
+      <div class="modal-actions">
+        <button class="btn primary" data-save-annot>保存标注</button>
+        <button class="btn ghost" data-download-media>下载图片</button>
+        <button class="btn ghost" data-vision>视觉辅助分析</button>
+        <button class="btn danger" data-delete-media>删除</button>
+      </div>
+      <p class="disclaimer-sm">视觉辅助分析为可选扩展接口，需在设置中配置多模态视觉 API；结果仅供参考，不构成自动判罚。</p>`;
+    const img = new Image();
+    img.onload = () => { window._annotator = new Annotator($('#annotateCanvas'), img); };
+    img.src = src;
+  } else {
+    $('#modalSheet').innerHTML = `
+      <div class="modal-head"><h3>回放核查 · Q${m.quarter} ${m.gameClock}</h3><button class="modal-close" data-close>×</button></div>
+      <video class="media-viewer-video" id="replayVideo" src="${src}" controls playsinline></video>
+      <div class="speed-row">
+        <span class="mini-label">慢放倍速</span>
+        <button class="active" data-rate="1">1×</button>
+        <button data-rate="0.5">0.5×</button>
+        <button data-rate="0.25">0.25×</button>
+        <button data-rate="0.1">0.1×</button>
+      </div>
+      <div class="field"><label>判罚标签 / 备注</label><input id="mediaLabel" value="${escapeHtml(m.title || '')}" placeholder="如：末节 2 分钟发球犯规" /></div>
+      <div class="modal-actions">
+        <button class="btn primary" data-save-label>保存标签</button>
+        <button class="btn ghost" data-log-media>记为判罚事件</button>
+        <button class="btn ghost" data-download-media>下载视频</button>
+        <button class="btn danger" data-delete-media>删除</button>
+      </div>`;
+  }
+}
+
+$('#modalSheet').addEventListener('click', async e => {
+  if (e.target.closest('[data-close]')) return closeModal();
+  const tool = e.target.closest('[data-tool]');
+  if (tool) {
+    $$('#modalSheet [data-tool]').forEach(b => b.classList.toggle('active', b === tool));
+    window._annotator?.setTool(tool.dataset.tool);
+    return;
+  }
+  if (e.target.closest('[data-undo]')) return window._annotator?.undo();
+  if (e.target.closest('[data-clear]')) return window._annotator?.clear();
+  const rate = e.target.closest('[data-rate]');
+  if (rate) {
+    const v = $('#replayVideo'); if (!v) return;
+    v.playbackRate = +rate.dataset.rate;
+    $$('#modalSheet [data-rate]').forEach(b => b.classList.toggle('active', b === rate));
+    return;
+  }
+  const m = state.media.find(x => x.id === activeMediaId);
+  if (!m) return;
+
+  if (e.target.closest('[data-save-annot]')) {
+    const blob = await window._annotator?.toBlob();
+    if (blob) { replaceMediaBlob(m, blob); await store.putMedia(m); toast('标注已保存'); closeModal(); renderFilmstrip(); renderMediaGrid(); }
+  } else if (e.target.closest('[data-save-label]')) {
+    m.title = $('#mediaLabel')?.value.trim() || m.title;
+    await store.putMedia(m); renderMediaGrid(); toast('标签已保存'); closeModal();
+  } else if (e.target.closest('[data-log-media]')) {
+    const title = $('#mediaLabel')?.value.trim() || '现场回放判罚';
+    await addEvent({ title, detail: '关联取证片段', mediaId: m.id });
+    toast('已加入判罚日志'); closeModal();
+  } else if (e.target.closest('[data-download-media]')) {
+    const ext = m.type === 'image' ? 'jpg' : (m.mime.includes('mp4') ? 'mp4' : 'webm');
+    downloadBlob(m.blob, `fiba2026-Q${m.quarter}-${Date.now()}.${ext}`);
+  } else if (e.target.closest('[data-delete-media]')) {
+    if (!confirm('删除这条取证素材？')) return;
+    await store.deleteMedia(m.id);
+    if (urlCache.has(m.id)) { URL.revokeObjectURL(urlCache.get(m.id)); urlCache.delete(m.id); }
+    state.media = state.media.filter(x => x.id !== m.id);
+    closeModal(); renderFilmstrip(); renderMediaGrid(); toast('已删除');
+  } else if (e.target.closest('[data-vision]')) {
+    await runVisionAnalysis(m);
+  }
+});
+
+/* ---------------- 可选视觉分析接口 ---------------- */
+async function runVisionAnalysis(m) {
+  if (!state.settings.visionUrl) {
+    toast('请先在设置中配置多模态视觉 API 地址');
+    openSettingsModal();
+    return;
+  }
+  const box = document.createElement('div');
+  box.className = 'vision-box';
+  box.textContent = '正在发送画面分析请求…';
+  $('#modalSheet').appendChild(box);
+  try {
+    const dataUrl = await blobToDataUrl(m.blob);
+    const prompt = `你是篮球裁判辅助分析助手。依据 FIBA Official Basketball Rules 2026 v1.1，观察这张现场画面，只描述可见事实（如脚步、持球、球与界线的位置、篮圈高度关系），并列出可能相关的 FIBA 条款号；明确说明无法确认的部分。不要断言最终判罚。`;
+    const body = {
+      model: state.settings.visionModel || 'gpt-4o-mini',
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: prompt },
+        { type: 'image_url', image_url: { url: dataUrl } },
+      ] }],
+    };
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.settings.visionKey) headers.Authorization = 'Bearer ' + state.settings.visionKey;
+    const res = await fetch(state.settings.visionUrl, { method: 'POST', headers, body: JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    const text = json?.choices?.[0]?.message?.content || json?.output_text || JSON.stringify(json, null, 2);
+    box.textContent = '【视觉辅助分析 · 仅供参考】\n' + text;
+  } catch (err) {
+    box.textContent = '分析请求失败：' + (err.message || '网络或接口不可用');
+  }
+}
+
+/* ---------------- 设置 ---------------- */
+function openSettingsModal() {
+  openModal();
+  const s = state.settings;
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head"><h3>设置与说明</h3><button class="modal-close" data-close>×</button></div>
+    <div class="field">
+      <label>视觉辅助分析 API 地址（可选，OpenAI 兼容多模态接口）</label>
+      <input id="setVisionUrl" value="${escapeHtml(s.visionUrl)}" placeholder="https://.../v1/chat/completions" />
+    </div>
+    <div class="field">
+      <label>API Key（仅保存在本机浏览器）</label>
+      <input id="setVisionKey" type="password" value="${escapeHtml(s.visionKey)}" placeholder="sk-..." />
+    </div>
+    <div class="field">
+      <label>模型名称</label>
+      <input id="setVisionModel" value="${escapeHtml(s.visionModel || '')}" placeholder="gpt-4o-mini" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" data-save-settings>保存设置</button>
+      <button class="btn danger" data-clear-all>清空本机数据</button>
+      <button class="btn ghost" data-close>关闭</button>
+    </div>
+    <p class="disclaimer-sm">
+      本应用不内置自动 AI 判罚：摄像头用于取景、抓拍、标注与慢放取证，判罚结论由裁判通过 FIBA 2026 决策树确认。
+      可选视觉接口仅输出辅助观察，密钥与媒体均保存在本机。
+      在手机上使用需通过 HTTPS 访问（例如启用 GitHub Pages）才能调用摄像头。
+    </p>`;
+}
+$('#btnSettings').addEventListener('click', openSettingsModal);
+$('#modalSheet').addEventListener('click', async e => {
+  if (e.target.closest('[data-save-settings]')) {
+    state.settings = {
+      visionUrl: $('#setVisionUrl').value.trim(),
+      visionKey: $('#setVisionKey').value.trim(),
+      visionModel: $('#setVisionModel').value.trim(),
+    };
+    local.set('settings', state.settings);
+    toast('设置已保存到本机'); closeModal();
+  }
+  if (e.target.closest('[data-clear-all]')) {
+    if (!confirm('清空所有取证媒体、事件日志与比赛记录？此操作不可恢复。')) return;
+    await store.clearAll();
+    ['game', 'settings'].forEach(k => local.remove(k));
+    state.media = []; state.events = []; state.game = { ...DEFAULT_GAME };
+    renderFilmstrip(); renderMediaGrid(); renderEvents(); renderGame(); renderHud();
+    closeModal(); toast('本机数据已清空');
+  }
+});
+
+/* ---------------- 导出报告 ---------------- */
+$('#btnExportReport').addEventListener('click', () => {
+  const report = {
+    generatedAt: new Date().toISOString(),
+    ruleEdition: RULE_META.edition,
+    officialPdf: RULE_META.officialPdf,
+    game: state.game,
+    events: state.events,
+    media: state.media.map(({ blob, ...rest }) => rest),
+  };
+  downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+    `fiba2026-report-${new Date().toISOString().slice(0, 10)}.json`);
+  toast('已导出 JSON 报告（媒体文件可在回放页单独下载）');
+});
+
+/* ---------------- 导航与初始化 ---------------- */
+$$('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+window.addEventListener('resize', () => cam.resizeOverlay());
+document.addEventListener('visibilitychange', () => { state.lastTick = Date.now(); });
+
+async function init() {
+  renderDecisionCats(); renderDecisionList();
+  renderRuleCats(); renderRuleList();
+  renderGame(); renderHud();
+  state.media = await store.allMedia();
+  state.events = await store.allEvents();
+  renderFilmstrip(); renderMediaGrid(); renderEvents();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+init();
