@@ -63,7 +63,7 @@ a { color: var(--accent-2); text-decoration: none; }
   white-space: nowrap;
 }
 .shot-pill {
-  min-width: 44px; text-align: center;
+  min-width: 50px; text-align: center;
   background: rgba(249, 115, 22, .14); border-color: rgba(249, 115, 22, .5);
   color: var(--accent-2); font-size: 12px;
 }

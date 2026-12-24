@@ -83,8 +83,9 @@ function renderHud() {
   $('#gameClockPill').textContent = `Q${g.quarter} ${fmtClock(g.gameClock)}`;
   const shotPill = $('#shotClockPill');
   if (shotPill) {
-    shotPill.textContent = `${Math.ceil(g.shotClock)}s`;
-    shotPill.classList.toggle('urgent', g.shotClock > 0 && g.shotClock <= 5 && g.shotRunning);
+    const sc = g.shotClock;
+    shotPill.textContent = `${sc > 0 && sc <= 5 ? sc.toFixed(1) : Math.ceil(sc)}s`;
+    shotPill.classList.toggle('urgent', sc > 0 && sc <= 5 && g.shotRunning);
   }
   $('#hudClock').textContent = `${fmtClock(g.gameClock)} / ${Math.ceil(g.shotClock)}`;
   $('#camStatus').textContent = cam.stream
@@ -132,7 +133,7 @@ function tick() {
   }
   if (changed) { renderClocks(); renderHud(); }
 }
-setInterval(tick, 200);
+setInterval(tick, 100);
 
 function renderClocks() {
   const g = state.game;
