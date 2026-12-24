@@ -81,6 +81,11 @@ function switchView(view) {
 function renderHud() {
   const g = state.game;
   $('#gameClockPill').textContent = `Q${g.quarter} ${fmtClock(g.gameClock)}`;
+  const shotPill = $('#shotClockPill');
+  if (shotPill) {
+    shotPill.textContent = `${Math.ceil(g.shotClock)}s`;
+    shotPill.classList.toggle('urgent', g.shotClock > 0 && g.shotClock <= 5 && g.shotRunning);
+  }
   $('#hudClock').textContent = `${fmtClock(g.gameClock)} / ${Math.ceil(g.shotClock)}`;
   $('#camStatus').textContent = cam.stream
     ? `取景中 · ${cam.facing === 'environment' ? '后置' : '前置'} · 参考线仅作辅助`
