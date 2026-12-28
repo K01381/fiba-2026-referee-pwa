@@ -47,15 +47,19 @@ a { color: var(--accent-2); text-decoration: none; }
   position: sticky; top: 0; z-index: 20;
   backdrop-filter: blur(12px);
 }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand > div:last-child { min-width: 0; }
 .brand-mark {
   width: 36px; height: 36px; display: grid; place-items: center;
   background: linear-gradient(135deg, var(--accent), #c2410c);
-  border-radius: 11px; font-size: 20px;
+  border-radius: 11px; font-size: 20px; flex: 0 0 36px;
 }
 .brand-title { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
-.brand-sub { font-size: 10px; color: var(--muted); letter-spacing: .3px; }
-.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.brand-sub {
+  font-size: 10px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .live-pill {
   font-size: 11px; font-weight: 700; padding: 5px 9px;
   background: var(--surface-2); border: 1px solid var(--line);
@@ -75,7 +79,7 @@ a { color: var(--accent-2); text-decoration: none; }
   background: var(--surface-2); border: 1px solid var(--line); font-size: 17px;
   flex: 0 0 34px;
 }
-@media (max-width: 420px) {
+@media (max-width: 360px) {
   .brand-sub { display: none; }
 }
 
