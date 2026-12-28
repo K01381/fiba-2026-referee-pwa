@@ -24,7 +24,11 @@
         </div>
       </div>
       <div data-page-node-id="OiB2WUxQL7AHUGBHQMj17e" class="topbar-actions">
-        <button data-page-node-id="A3Wenq2VH0F9HKF403zWas" class="icon-btn" id="btnSettings" title="设置" aria-label="设置">⚙</button>
+        <button data-page-node-id="A3Wenq2VH0F9HKF403zWas" class="login-btn" id="btnLogin" title="登录" aria-label="登录">👤 登录</button>
+        <button class="user-btn" id="btnUser" title="个人中心" aria-label="个人中心" hidden="">
+          <span class="user-avatar" id="userAvatar"></span>
+          <span class="user-name" id="userName"></span>
+        </button>
       </div>
     </header>
 
@@ -336,17 +340,13 @@
         </div>
       </section>
 
-      <!-- 5. 我的：占位 -->
+      <!-- 5. 我的：登录与个人中心 -->
       <section data-page-node-id="u8hkKm0IHeHLzT5gz9ph13" class="view" id="view-me">
         <div data-page-node-id="6YfSs1ettQ1dbdnVIXvUjn" class="section-head">
-          
-          <p data-page-node-id="Plz1ALkRlitALiyyvAYrmj">个人中心</p>
+          <h2 data-page-node-id="Plz1ALkRlitALiyyvAYrmj">我的</h2>
+          <p>个人中心 · 本地账号与设置</p>
         </div>
-        <div data-page-node-id="YhRi0FPYqhpGpYr255gQWz" class="card placeholder-card">
-          <div data-page-node-id="TISdZeeSWtuN5PHnRmAuFu" class="placeholder-icon">👤</div>
-          <b data-page-node-id="Xy88UOwlHmUGxH0cgd3GRn">个人中心筹备中</b>
-          <p data-page-node-id="NfNAgRl7OneUk1UJLENFqC">常用设置可通过右上角 ⚙ 打开；比赛记录与媒体均保存在本机浏览器。</p>
-        </div>
+        <div id="meContent"></div>
       </section>
 
     </main>

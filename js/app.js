@@ -19,6 +19,8 @@ const state = {
   media: [],
   events: [],
   settings: local.get('settings', { visionUrl: '', visionKey: '', visionModel: '' }),
+  user: local.get('user', null),
+  pendingAvatar: null,
   decisionCat: 'all', decisionQuery: '',
   ruleCat: 'all', ruleQuery: '',
   homeChannel: 'rules-detail', homeQuery: '',
@@ -572,7 +574,8 @@ const APP_SEARCH_ITEMS = [
   { icon: '⚖️', title: '判罚决策助手', desc: '按现场观察逐步选择，输出条款与罚则', kw: '判罚 决策树 情形 违例 犯规 决策助手', view: 'decisions', anchor: '#decisionList' },
   { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'home', channel: 'replay', anchor: '#channel-replay .irs-card' },
   { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 装备 哨子 篮球 购物 器材', view: 'shop' },
-  { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
+  { icon: '🔑', title: '登录 / 本地账号', desc: '设置头像与昵称，登录后顶栏显示个人资料', kw: '登录 账号 头像 昵称 注册 用户 个人资料', view: 'me' },
+  { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '个人资料、设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
 ];
 
 function switchHomeChannel(channel) {
@@ -901,6 +904,142 @@ async function runVisionAnalysis(m) {
   }
 }
 
+/* ---------------- 登录与个人中心（本地账号） ---------------- */
+const DEFAULT_AVATARS = ['🏀', '🧑‍⚖️', '👨‍⚖️', '👩‍⚖️', '🏆', '📋', '🛡️', '⭐'];
+
+function avatarHtml(user, large = false) {
+  const cls = `user-avatar${large ? ' large' : ''}${user?.avatarData ? '' : ' emoji'}`;
+  return user?.avatarData
+    ? `<span class="${cls}"><img src="${user.avatarData}" alt="头像"></span>`
+    : `<span class="${cls}">${escapeHtml(user?.avatar || '🏀')}</span>`;
+}
+
+function renderAuth() {
+  const u = state.user;
+  $('#btnLogin').hidden = !!u;
+  $('#btnUser').hidden = !u;
+  if (u) {
+    $('#userAvatar').className = `user-avatar${u.avatarData ? '' : ' emoji'}`;
+    $('#userAvatar').innerHTML = u.avatarData ? `<img src="${u.avatarData}" alt="头像">` : escapeHtml(u.avatar || '🏀');
+    $('#userName').textContent = u.name;
+  }
+  renderMeView();
+}
+
+function renderMeView() {
+  const box = $('#meContent');
+  const u = state.user;
+  if (u) {
+    box.innerHTML = `
+      <div class="card me-card">
+        ${avatarHtml(u, true)}
+        <div class="me-card-body"><b>${escapeHtml(u.name)}</b><small>本地账号 · 头像与昵称保存在本机</small></div>
+      </div>
+      <div class="me-actions">
+        <button class="btn ghost" data-edit-profile>编辑资料</button>
+        <button class="btn ghost" data-open-settings>设置与说明</button>
+        <button class="btn danger" data-logout>退出登录</button>
+      </div>`;
+  } else {
+    box.innerHTML = `
+      <div class="card placeholder-card">
+        <div class="placeholder-icon">👤</div>
+        <b>尚未登录</b>
+        <p>点击右上角「登录」设置头像与昵称，登录后将在顶栏显示。</p>
+      </div>
+      <div class="me-actions">
+        <button class="btn primary" data-open-login>立即登录</button>
+        <button class="btn ghost" data-open-settings>设置与说明</button>
+      </div>`;
+  }
+}
+
+function openLoginModal(edit = false) {
+  openModal();
+  const u = state.user || { name: '', avatar: '🏀', avatarData: '' };
+  state.pendingAvatar = u.avatarData || null;
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head"><h3>${edit ? '编辑个人资料' : '登录篮裁助手'}</h3><button class="modal-close" data-close>×</button></div>
+    <div class="field">
+      <label>选择头像</label>
+      <div class="avatar-picker" id="avatarPicker">
+        ${DEFAULT_AVATARS.map(a => `<button type="button" class="avatar-option${!u.avatarData && u.avatar === a ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}
+        <button type="button" class="avatar-option upload" data-avatar-upload title="上传图片">＋</button>
+      </div>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
+    </div>
+    <div class="field"><label>昵称</label><input id="loginName" maxlength="12" value="${escapeHtml(u.name)}" placeholder="输入昵称，如 张裁判"></div>
+    <div class="modal-actions">
+      <button class="btn primary" data-auth-submit>${edit ? '保存资料' : '登录'}</button>
+      <button class="btn ghost" data-close>取消</button>
+    </div>
+    <p class="disclaimer-sm">本地账号：头像与昵称仅保存在当前浏览器，不涉及云端认证或账号同步；比赛记录与媒体均保存在本机。</p>`;
+}
+
+async function compressAvatar(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const ctx = c.getContext('2d');
+    const side = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function openUserMenu() {
+  openModal();
+  const u = state.user;
+  $('#modalSheet').innerHTML = `
+    <div class="user-menu-head">
+      ${avatarHtml(u, true)}
+      <div><b>${escapeHtml(u.name)}</b><small>本地账号 · 篮裁助手 v1.0.1</small></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-edit-profile>编辑资料</button>
+      <button class="btn ghost" data-open-settings>设置与说明</button>
+      <button class="btn danger" data-logout>退出登录</button>
+    </div>`;
+}
+
+$('#btnLogin').addEventListener('click', () => openLoginModal(false));
+$('#btnUser').addEventListener('click', openUserMenu);
+$('#modalSheet').addEventListener('change', async e => {
+  if (e.target.id !== 'avatarFile' || !e.target.files?.[0]) return;
+  try { state.pendingAvatar = await compressAvatar(e.target.files[0]); toast('头像已载入'); }
+  catch { toast('图片读取失败'); }
+});
+document.addEventListener('click', e => {
+  const avatarBtn = e.target.closest('[data-avatar]');
+  if (avatarBtn) {
+    state.pendingAvatar = null;
+    $$('#avatarPicker .avatar-option').forEach(b => b.classList.toggle('active', b.dataset.avatar === avatarBtn.dataset.avatar));
+    return;
+  }
+  if (e.target.closest('[data-avatar-upload]')) { $('#avatarFile')?.click(); return; }
+  if (e.target.closest('[data-auth-submit]')) {
+    const name = $('#loginName').value.trim();
+    if (!name) { toast('请输入昵称'); $('#loginName').focus(); return; }
+    const avatar = $('#avatarPicker .avatar-option.active')?.dataset.avatar || '🏀';
+    const isEdit = !!state.user;
+    state.user = { name, avatar, avatarData: state.pendingAvatar || '' };
+    local.set('user', state.user);
+    closeModal(); renderAuth();
+    toast(isEdit ? '个人资料已更新' : `欢迎，${name}`);
+    return;
+  }
+  if (e.target.closest('[data-open-login]')) { openLoginModal(false); return; }
+  if (e.target.closest('[data-edit-profile]')) { openLoginModal(true); return; }
+  if (e.target.closest('[data-open-settings]')) { openSettingsModal(); return; }
+  if (e.target.closest('[data-logout]')) {
+    state.user = null; local.remove('user');
+    closeModal(); renderAuth(); toast('已退出登录');
+  }
+});
+
 /* ---------------- 设置 ---------------- */
 function openSettingsModal() {
   openModal();
@@ -930,7 +1069,6 @@ function openSettingsModal() {
       在手机上使用需通过 HTTPS 访问（例如启用 GitHub Pages）才能调用摄像头。
     </p>`;
 }
-$('#btnSettings').addEventListener('click', openSettingsModal);
 $('#modalSheet').addEventListener('click', async e => {
   if (e.target.closest('[data-save-settings]')) {
     state.settings = {
@@ -944,9 +1082,9 @@ $('#modalSheet').addEventListener('click', async e => {
   if (e.target.closest('[data-clear-all]')) {
     if (!confirm('清空所有取证媒体、事件日志与比赛记录？此操作不可恢复。')) return;
     await store.clearAll();
-    ['game', 'settings'].forEach(k => local.remove(k));
-    state.media = []; state.events = []; state.game = { ...DEFAULT_GAME };
-    renderFilmstrip(); renderMediaGrid(); renderEvents(); renderGame(); renderHud();
+    ['game', 'settings', 'user'].forEach(k => local.remove(k));
+    state.media = []; state.events = []; state.game = { ...DEFAULT_GAME }; state.user = null;
+    renderFilmstrip(); renderMediaGrid(); renderEvents(); renderGame(); renderHud(); renderAuth();
     closeModal(); toast('本机数据已清空');
   }
 });
@@ -974,7 +1112,7 @@ document.addEventListener('visibilitychange', () => { state.lastTick = Date.now(
 async function init() {
   renderDecisionCats(); renderDecisionList();
   renderRuleCats(); renderRuleList();
-  renderGame(); renderHud();
+  renderGame(); renderHud(); renderAuth();
   state.media = await store.allMedia();
   state.events = await store.allEvents();
   renderFilmstrip(); renderMediaGrid(); renderEvents();
