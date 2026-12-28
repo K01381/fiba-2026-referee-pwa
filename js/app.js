@@ -573,7 +573,7 @@ const APP_SEARCH_ITEMS = [
   { icon: '📷', title: '摄像头取证与参考线', desc: '取景、前后摄、手电筒、参考线、抓拍录像', kw: '镜头 摄像头 取景 抓拍 录像 参考线 三分线 限制区 中线 全场 手电筒 前后摄 导入', view: 'decisions', anchor: '#cameraFrame' },
   { icon: '⚖️', title: '判罚决策助手', desc: '按现场观察逐步选择，输出条款与罚则', kw: '判罚 决策树 情形 违例 犯规 决策助手', view: 'decisions', anchor: '#decisionList' },
   { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'home', channel: 'replay', anchor: '#channel-replay .irs-card' },
-  { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 装备 哨子 篮球 购物 器材', view: 'shop' },
+  { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 商品 装备 哨子 篮球 购物 器材', view: 'shop' },
   { icon: '🔑', title: '登录 / 本地账号', desc: '设置头像与昵称，登录后顶栏显示个人资料', kw: '登录 账号 头像 昵称 注册 用户 个人资料', view: 'me' },
   { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '个人资料、设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
 ];
