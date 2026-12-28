@@ -21,7 +21,7 @@ const state = {
   settings: local.get('settings', { visionUrl: '', visionKey: '', visionModel: '' }),
   decisionCat: 'all', decisionQuery: '',
   ruleCat: 'all', ruleQuery: '',
-  homeChannel: 'news', homeQuery: '',
+  homeChannel: 'rules-detail', homeQuery: '',
   mediaFilter: 'all',
   helpers: { 8: { left: 8, running: false }, 5: { left: 5, running: false }, 3: { left: 3, running: false } },
   activeDecision: null,
@@ -565,10 +565,10 @@ $('#ruleCats').addEventListener('click', e => {
 
 /* ---------------- 全应用搜索栏与首页栏目 ---------------- */
 const APP_SEARCH_ITEMS = [
-  { icon: '📰', title: '新闻', desc: 'FIBA 2026 规则更新与官方资讯', kw: '新闻 资讯 公告 更新 核心变化 2026', view: 'home', channel: 'news' },
-  { icon: '📖', title: '规则', desc: '28 条 FIBA 2026 条款、分类与官方文件', kw: '规则 速查 条款 fiba 2026 官方文件 判罚依据', view: 'home', channel: 'rules' },
-  { icon: '🎞️', title: '取证回放与判罚日志', desc: 'IRS 核查 · 抓拍录像慢放 · 判罚记录与导出', kw: '取证 回放 慢放 标注 媒体库 抓拍 录像 irs 判罚日志 事件日志 记录 报告 导出', view: 'home', channel: 'replaylog' },
-  { icon: '📋', title: '比赛事件日志', desc: '判罚记录与报告导出（取证回放与判罚日志栏目）', kw: '判罚日志 事件日志 记录 报告 导出', view: 'home', channel: 'replaylog', anchor: '#eventList' },
+  { icon: '📖', title: '规则详解', desc: '28 条 FIBA 2026 条款、分类与官方文件', kw: '规则 详解 速查 条款 fiba 2026 官方文件 判罚依据', view: 'home', channel: 'rules-detail' },
+  { icon: '⚡', title: 'FIBA 2026 核心变化', desc: 'DI/FL、C1/C2 分级、投篮动作与回放范围更新', kw: '新闻 资讯 公告 更新 核心变化 2026 新规', view: 'home', channel: 'rules-detail', anchor: '#changesBanner' },
+  { icon: '📋', title: '判罚日志', desc: '比赛事件与判罚记录、报告导出', kw: '判罚日志 事件日志 判罚记录 比赛事件 记录 报告 导出', view: 'home', channel: 'log', anchor: '#eventList' },
+  { icon: '🎞️', title: '取证回放', desc: 'IRS 核查 · 抓拍录像慢放标注 · 媒体库', kw: '取证 回放 慢放 标注 媒体库 抓拍 录像 irs', view: 'home', channel: 'replay' },
   { icon: '📊', title: '比赛控制台', desc: '记分、节次、球队名称与重置', kw: '赛况 比赛 记分 比分 得分 加分 球队 重置', view: 'game' },
   { icon: '⏱️', title: '比赛计时钟', desc: '单节 10:00，开始 / 暂停 / 复位', kw: '比赛钟 比赛计时 10:00 节次 q1 q2 q3 q4 加时', view: 'game', anchor: '#gameClock' },
   { icon: '⏱️', title: '24 / 14 秒进攻计时钟', desc: 'Art. 29 进攻计时，顶栏同步显示', kw: '24秒 14秒 进攻钟 进攻计时 进攻时间 shot clock', view: 'game', anchor: '#shotClock' },
@@ -577,7 +577,7 @@ const APP_SEARCH_ITEMS = [
   { icon: '👤', title: '队员犯规登记', desc: '5 犯 / 2×C1 / 2×FL / C1+FL 驱逐预警', kw: '队员犯规 登记 驱逐 5犯 c1 c2 di fl gd', view: 'game', anchor: '#pfList' },
   { icon: '📷', title: '摄像头取证与参考线', desc: '取景、前后摄、手电筒、参考线、抓拍录像', kw: '镜头 摄像头 取景 抓拍 录像 参考线 三分线 限制区 中线 全场 手电筒 前后摄 导入', view: 'decisions', anchor: '#cameraFrame' },
   { icon: '⚖️', title: '判罚决策助手', desc: '按现场观察逐步选择，输出条款与罚则', kw: '判罚 决策树 情形 违例 犯规 决策助手', view: 'decisions', anchor: '#decisionList' },
-  { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'home', channel: 'replaylog', anchor: '#channel-replaylog .irs-card' },
+  { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'home', channel: 'replay', anchor: '#channel-replay .irs-card' },
   { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 装备 哨子 篮球 购物 器材', view: 'shop' },
   { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
 ];
@@ -590,7 +590,7 @@ function switchHomeChannel(channel) {
     t.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   $$('.channel-pane').forEach(p => p.classList.toggle('active', p.id === 'channel-' + channel));
-  if (channel === 'replaylog') renderReplay();
+  if (channel === 'log' || channel === 'replay') renderReplay();
 }
 
 function renderHomeSearch() {
@@ -663,14 +663,14 @@ $('#homeTabs').addEventListener('click', e => {
   }
 });
 $('#homeChannels').addEventListener('click', e => {
+  const c = e.target.closest('[data-go-channel]');
+  if (c) { switchHomeChannel(c.dataset.goChannel); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const b = e.target.closest('[data-jump]');
   if (b) switchView(b.dataset.jump);
 });
 $('#linkOfficialPdf').href = RULE_META.officialPdf;
 $('#linkInterpPdf').href = RULE_META.interpretationsPdf;
 $('#linkChanges').href = RULE_META.changesPage;
-$('#linkChangesNews').href = RULE_META.changesPage;
-$('#linkOfficialPdfNews').href = RULE_META.officialPdf;
 
 /* ---------------- 赛况交互 ---------------- */
 $$('.score-btns button').forEach(b => b.addEventListener('click', () => {
@@ -757,8 +757,7 @@ $('#btnResetGame').addEventListener('click', () => {
 });
 
 /* ---------------- 回放与媒体详情 ---------------- */
-$('#btnGoReplay').addEventListener('click', () => openHomeChannel('replaylog'));
-$('#btnHomeReplay').addEventListener('click', () => $('#channel-replaylog .irs-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+$('#btnGoReplay').addEventListener('click', () => openHomeChannel('replay'));
 $('#mediaFilter').addEventListener('click', e => {
   const b = e.target.closest('[data-filter]');
   if (b) {
