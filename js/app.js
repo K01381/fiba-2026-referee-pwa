@@ -86,13 +86,6 @@ function openHomeChannel(channel) {
 
 function renderHud() {
   const g = state.game;
-  $('#gameClockPill').textContent = `Q${g.quarter} ${fmtClock(g.gameClock)}`;
-  const shotPill = $('#shotClockPill');
-  if (shotPill) {
-    const sc = g.shotClock;
-    shotPill.textContent = `${sc > 0 && sc <= 5 ? sc.toFixed(1) : Math.ceil(sc)}s`;
-    shotPill.classList.toggle('urgent', sc > 0 && sc <= 5 && g.shotRunning);
-  }
   $('#hudClock').textContent = `${fmtClock(g.gameClock)} / ${Math.ceil(g.shotClock)}`;
   $('#camStatus').textContent = cam.stream
     ? `取景中 · ${cam.facing === 'environment' ? '后置' : '前置'} · 参考线仅作辅助`
