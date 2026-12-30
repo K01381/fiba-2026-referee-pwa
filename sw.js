@@ -1,10 +1,10 @@
-const CACHE = 'lancaizhushou-v18';
+const CACHE = 'lancaizhushou-v19';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css',
   './js/app.js', './js/camera.js',
   './js/data/rules.js', './js/data/decisions.js',
-  './js/lib/db.js', './js/lib/utils.js',
+  './js/lib/db.js', './js/lib/utils.js', './js/lib/auth.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
 ];
 

@@ -3,6 +3,7 @@ import { DECISIONS, DECISION_CATEGORIES } from './data/decisions.js';
 import { store, local } from './lib/db.js';
 import { uid, escapeHtml, fmtClock, fmtTime, downloadBlob, blobToDataUrl, tone, vibrate, debounce } from './lib/utils.js';
 import { CameraController, Annotator } from './camera.js';
+import * as auth from './lib/auth.js';
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
@@ -19,8 +20,11 @@ const state = {
   media: [],
   events: [],
   settings: local.get('settings', { visionUrl: '', visionKey: '', visionModel: '' }),
-  user: local.get('user', null),
+  user: auth.getSession(),
   pendingAvatar: null,
+  pendingOtp: null,
+  authTab: 'login', authMode: 'otp',
+  authDraft: { phone: '', wechatId: '', password: '', code: '', name: '', avatar: '🏀' },
   decisionCat: 'all', decisionQuery: '',
   ruleCat: 'all', ruleQuery: '',
   homeChannel: 'rules-detail', homeQuery: '',
@@ -574,7 +578,7 @@ const APP_SEARCH_ITEMS = [
   { icon: '⚖️', title: '判罚决策助手', desc: '按现场观察逐步选择，输出条款与罚则', kw: '判罚 决策树 情形 违例 犯规 决策助手', view: 'decisions', anchor: '#decisionList' },
   { icon: '📑', title: 'IRS 即时回放核查清单', desc: 'Appendix F.3 / F.4 可回放情形与教练挑战', kw: 'irs 即时回放 核查清单 教练挑战 appendix f 干扰球', view: 'home', channel: 'replay', anchor: '#channel-replay .irs-card' },
   { icon: '🛍️', title: '商城', desc: 'FIBA 认可执裁装备与资料（筹备中）', kw: '商城 商品 装备 哨子 篮球 购物 器材', view: 'shop' },
-  { icon: '🔑', title: '登录 / 本地账号', desc: '设置头像与昵称，登录后顶栏显示个人资料', kw: '登录 账号 头像 昵称 注册 用户 个人资料', view: 'me' },
+  { icon: '🔑', title: '登录 / 注册账号', desc: '手机号验证码、密码、微信号登录注册与随机账号', kw: '登录 注册 账号 手机号 验证码 密码 微信号 头像 昵称 用户 个人资料', view: 'me' },
   { icon: '⚙️', title: '我的 · 个人中心与设置', desc: '个人资料、设置、视觉 API 与本地存储说明', kw: '我的 个人中心 设置 视觉 api 本地存储 隐私', view: 'me' },
 ];
 
@@ -904,8 +908,15 @@ async function runVisionAnalysis(m) {
   }
 }
 
-/* ---------------- 登录与个人中心（本地账号） ---------------- */
+/* ---------------- 登录与注册（本地账号） ---------------- */
 const DEFAULT_AVATARS = ['🏀', '🧑‍⚖️', '👨‍⚖️', '👩‍⚖️', '🏆', '📋', '🛡️', '⭐'];
+const AUTH_MODES = [
+  { id: 'otp', label: '手机号+验证码' },
+  { id: 'password', label: '手机号+密码' },
+  { id: 'wechat', label: '微信号' },
+];
+let otpTimer = null;
+let otpLeft = 0;
 
 function avatarHtml(user, large = false) {
   const cls = `user-avatar${large ? ' large' : ''}${user?.avatarData ? '' : ' emoji'}`;
@@ -922,6 +933,9 @@ function renderAuth() {
     $('#userAvatar').className = `user-avatar${u.avatarData ? '' : ' emoji'}`;
     $('#userAvatar').innerHTML = u.avatarData ? `<img src="${u.avatarData}" alt="头像">` : escapeHtml(u.avatar || '🏀');
     $('#userName').textContent = u.name;
+  } else {
+    $('#userName').textContent = '';
+    $('#userAvatar').textContent = '';
   }
   renderMeView();
 }
@@ -930,10 +944,15 @@ function renderMeView() {
   const box = $('#meContent');
   const u = state.user;
   if (u) {
+    const bind = u.phone ? `手机 ${auth.maskPhone(u.phone)}` : u.wechatId ? `微信 ${escapeHtml(u.wechatId)}` : '本地账号';
     box.innerHTML = `
       <div class="card me-card">
         ${avatarHtml(u, true)}
-        <div class="me-card-body"><b>${escapeHtml(u.name)}</b><small>本地账号 · 头像与昵称保存在本机</small></div>
+        <div class="me-card-body">
+          <b>${escapeHtml(u.name)}</b>
+          <small>${bind}</small>
+          ${u.account ? `<div class="account-line">账号：${escapeHtml(u.account)} <button class="link-btn" data-copy-account="${escapeHtml(u.account)}">复制</button></div>` : ''}
+        </div>
       </div>
       <div class="me-actions">
         <button class="btn ghost" data-edit-profile>编辑资料</button>
@@ -945,35 +964,110 @@ function renderMeView() {
       <div class="card placeholder-card">
         <div class="placeholder-icon">👤</div>
         <b>尚未登录</b>
-        <p>点击右上角「登录」设置头像与昵称，登录后将在顶栏显示。</p>
+        <p>点击右上角「登录」可使用手机号验证码、密码或微信号登录，也可注册新账号。</p>
       </div>
       <div class="me-actions">
-        <button class="btn primary" data-open-login>立即登录</button>
+        <button class="btn primary" data-open-login>登录 / 注册</button>
         <button class="btn ghost" data-open-settings>设置与说明</button>
       </div>`;
   }
 }
 
-function openLoginModal(edit = false) {
+function syncAuthDraft() {
+  const d = state.authDraft;
+  const val = id => $(`#authForm #${id}`)?.value;
+  if (val('authPhone') !== undefined) d.phone = val('authPhone');
+  if (val('authWechat') !== undefined) d.wechatId = val('authWechat');
+  if (val('authPassword') !== undefined) d.password = val('authPassword');
+  if (val('authCode') !== undefined) d.code = val('authCode');
+  if (val('authName') !== undefined) d.name = val('authName');
+  const av = $('#authForm .avatar-option.active')?.dataset.avatar;
+  if (av) d.avatar = av;
+}
+
+function startOtpCooldown(reset = true) {
+  if (reset) otpLeft = 60;
+  clearInterval(otpTimer);
+  const update = () => {
+    const btn = $('#btnSendOtp');
+    if (!btn) { clearInterval(otpTimer); return; }
+    btn.textContent = otpLeft > 0 ? `${otpLeft}s 后重发` : '获取验证码';
+    btn.disabled = otpLeft > 0;
+    if (otpLeft <= 0) clearInterval(otpTimer);
+  };
+  update();
+  if (otpLeft > 0) otpTimer = setInterval(() => { otpLeft--; update(); }, 1000);
+}
+
+function openAuthModal(tab = 'login') {
   openModal();
-  const u = state.user || { name: '', avatar: '🏀', avatarData: '' };
-  state.pendingAvatar = u.avatarData || null;
-  $('#modalSheet').innerHTML = `
-    <div class="modal-head"><h3>${edit ? '编辑个人资料' : '登录篮裁助手'}</h3><button class="modal-close" data-close>×</button></div>
-    <div class="field">
-      <label>选择头像</label>
+  state.authTab = tab;
+  const d = state.authDraft;
+  const isReg = tab === 'register';
+  const mode = state.authMode;
+  const phoneField = `
+    <div class="field"><label>手机号</label>
+      <input id="authPhone" type="tel" inputmode="numeric" maxlength="11" value="${escapeHtml(d.phone)}" placeholder="请输入 11 位手机号">
+    </div>`;
+  const otpFields = `
+    ${phoneField}
+    <div class="field"><label>验证码</label>
+      <div class="otp-row">
+        <input id="authCode" type="text" inputmode="numeric" maxlength="6" value="${escapeHtml(d.code)}" placeholder="6 位验证码">
+        <button type="button" class="btn ghost tiny" id="btnSendOtp">获取验证码</button>
+      </div>
+      ${state.pendingOtp ? `<div class="otp-hint">本地演示验证码：${state.pendingOtp.code}（5 分钟内有效，未真实发送短信）</div>` : ''}
+    </div>`;
+  const passwordFields = `
+    ${phoneField}
+    <div class="field"><label>${isReg ? '设置登录密码（至少 6 位）' : '登录密码'}</label>
+      <input id="authPassword" type="password" value="${escapeHtml(d.password)}" placeholder="${isReg ? '至少 6 位' : '请输入密码'}">
+    </div>`;
+  const wechatFields = `
+    <div class="field"><label>微信号</label>
+      <input id="authWechat" value="${escapeHtml(d.wechatId)}" placeholder="6–20 位，字母开头">
+    </div>`;
+  const fields = mode === 'otp' ? otpFields : mode === 'password' ? passwordFields : wechatFields;
+  const profileFields = isReg ? `
+    <div class="field"><label>选择头像</label>
       <div class="avatar-picker" id="avatarPicker">
-        ${DEFAULT_AVATARS.map(a => `<button type="button" class="avatar-option${!u.avatarData && u.avatar === a ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}
+        ${DEFAULT_AVATARS.map(a => `<button type="button" class="avatar-option${d.avatar === a && !state.pendingAvatar ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}
         <button type="button" class="avatar-option upload" data-avatar-upload title="上传图片">＋</button>
       </div>
       <input type="file" id="avatarFile" accept="image/*" hidden>
     </div>
-    <div class="field"><label>昵称</label><input id="loginName" maxlength="12" value="${escapeHtml(u.name)}" placeholder="输入昵称，如 张裁判"></div>
+    <div class="field"><label>昵称</label>
+      <input id="authName" maxlength="12" value="${escapeHtml(d.name || state.user?.name || '')}" placeholder="输入昵称，如 张裁判">
+    </div>` : '';
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head"><h3>${isReg ? '注册篮裁助手账号' : '登录篮裁助手'}</h3><button class="modal-close" data-close>×</button></div>
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab${!isReg ? ' active' : ''}" data-auth-tab="login">登录</button>
+      <button type="button" class="auth-tab${isReg ? ' active' : ''}" data-auth-tab="register">注册</button>
+    </div>
+    <div class="auth-methods">
+      ${AUTH_MODES.map(m => `<button type="button" class="auth-method${mode === m.id ? ' active' : ''}" data-auth-mode="${m.id}">${m.label}</button>`).join('')}
+    </div>
+    <div id="authForm">${fields}${profileFields}</div>
     <div class="modal-actions">
-      <button class="btn primary" data-auth-submit>${edit ? '保存资料' : '登录'}</button>
+      <button class="btn primary" data-auth-submit>${isReg ? '注册并生成账号' : '登录'}</button>
       <button class="btn ghost" data-close>取消</button>
     </div>
-    <p class="disclaimer-sm">本地账号：头像与昵称仅保存在当前浏览器，不涉及云端认证或账号同步；比赛记录与媒体均保存在本机。</p>`;
+    <p class="disclaimer-sm">本地账号模式：验证码在本机生成展示，未真实发送短信；微信号为本机绑定，未接入微信官方授权。账号与资料仅保存在当前浏览器，不跨设备同步。</p>`;
+  startOtpCooldown(false);
+}
+
+function showRegisterSuccess(user) {
+  clearTimeout(toast._t); $('#toast').hidden = true;
+  openModal();
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head"><h3>注册成功</h3><button class="modal-close" data-close>×</button></div>
+    <p class="disclaimer-sm" style="margin:0">已为你随机生成区分大小写的字母数字账号，请妥善保存：</p>
+    <div class="account-box"><b>${escapeHtml(user.account)}</b></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-copy-account="${escapeHtml(user.account)}">复制账号</button>
+      <button class="btn primary" data-close>开始使用</button>
+    </div>`;
 }
 
 async function compressAvatar(file) {
@@ -990,13 +1084,38 @@ async function compressAvatar(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+function openProfileModal() {
+  openModal();
+  const u = state.user || { name: '', avatar: '🏀', avatarData: '' };
+  state.pendingAvatar = u.avatarData || null;
+  $('#modalSheet').innerHTML = `
+    <div class="modal-head"><h3>编辑个人资料</h3><button class="modal-close" data-close>×</button></div>
+    <div class="field">
+      <label>选择头像</label>
+      <div class="avatar-picker" id="profilePicker">
+        ${DEFAULT_AVATARS.map(a => `<button type="button" class="avatar-option${!u.avatarData && u.avatar === a ? ' active' : ''}" data-avatar="${a}">${a}</button>`).join('')}
+        <button type="button" class="avatar-option upload" data-avatar-upload title="上传图片">＋</button>
+      </div>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
+    </div>
+    <div class="field"><label>昵称</label><input id="profileName" maxlength="12" value="${escapeHtml(u.name)}" placeholder="输入昵称"></div>
+    <div class="modal-actions">
+      <button class="btn primary" data-profile-submit>保存资料</button>
+      <button class="btn ghost" data-close>取消</button>
+    </div>`;
+}
+
 function openUserMenu() {
   openModal();
   const u = state.user;
+  const bind = u.phone ? `手机 ${auth.maskPhone(u.phone)}` : u.wechatId ? `微信 ${escapeHtml(u.wechatId)}` : '本地账号';
   $('#modalSheet').innerHTML = `
     <div class="user-menu-head">
       ${avatarHtml(u, true)}
-      <div><b>${escapeHtml(u.name)}</b><small>本地账号 · 篮裁助手 v1.0.1</small></div>
+      <div>
+        <b>${escapeHtml(u.name)}</b>
+        <small>${bind}${u.account ? ` · 账号 ${escapeHtml(u.account)}` : ''} · 篮裁助手 v1.0.1</small>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn ghost" data-edit-profile>编辑资料</button>
@@ -1005,37 +1124,95 @@ function openUserMenu() {
     </div>`;
 }
 
-$('#btnLogin').addEventListener('click', () => openLoginModal(false));
+$('#btnLogin').addEventListener('click', () => openAuthModal('login'));
 $('#btnUser').addEventListener('click', openUserMenu);
 $('#modalSheet').addEventListener('change', async e => {
   if (e.target.id !== 'avatarFile' || !e.target.files?.[0]) return;
   try { state.pendingAvatar = await compressAvatar(e.target.files[0]); toast('头像已载入'); }
   catch { toast('图片读取失败'); }
 });
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const avatarBtn = e.target.closest('[data-avatar]');
   if (avatarBtn) {
     state.pendingAvatar = null;
-    $$('#avatarPicker .avatar-option').forEach(b => b.classList.toggle('active', b.dataset.avatar === avatarBtn.dataset.avatar));
+    $$('#modalSheet .avatar-option[data-avatar]').forEach(b => b.classList.toggle('active', b === avatarBtn));
     return;
   }
   if (e.target.closest('[data-avatar-upload]')) { $('#avatarFile')?.click(); return; }
-  if (e.target.closest('[data-auth-submit]')) {
-    const name = $('#loginName').value.trim();
-    if (!name) { toast('请输入昵称'); $('#loginName').focus(); return; }
-    const avatar = $('#avatarPicker .avatar-option.active')?.dataset.avatar || '🏀';
-    const isEdit = !!state.user;
-    state.user = { name, avatar, avatarData: state.pendingAvatar || '' };
-    local.set('user', state.user);
-    closeModal(); renderAuth();
-    toast(isEdit ? '个人资料已更新' : `欢迎，${name}`);
+  if (e.target.closest('[data-auth-tab]')) {
+    syncAuthDraft();
+    openAuthModal(e.target.closest('[data-auth-tab]').dataset.authTab);
     return;
   }
-  if (e.target.closest('[data-open-login]')) { openLoginModal(false); return; }
-  if (e.target.closest('[data-edit-profile]')) { openLoginModal(true); return; }
+  if (e.target.closest('[data-auth-mode]')) {
+    syncAuthDraft();
+    state.authMode = e.target.closest('[data-auth-mode]').dataset.authMode;
+    openAuthModal(state.authTab);
+    return;
+  }
+  if (e.target.closest('#btnSendOtp')) {
+    const phone = $('#authPhone').value.trim();
+    if (!auth.validPhone(phone)) { toast('请输入正确的 11 位手机号'); return; }
+    const code = auth.randomPhoneCode();
+    state.pendingOtp = { phone, code, expiresAt: Date.now() + 5 * 60 * 1000 };
+    state.authDraft.phone = phone;
+    startOtpCooldown();
+    syncAuthDraft();
+    openAuthModal(state.authTab);
+    toast(`演示验证码：${code}（未真实发送短信）`);
+    return;
+  }
+  if (e.target.closest('[data-copy-account]')) {
+    const acc = e.target.closest('[data-copy-account]').dataset.copyAccount;
+    try { await navigator.clipboard.writeText(acc); toast('账号已复制'); }
+    catch { toast(`请手动复制账号：${acc}`); }
+    return;
+  }
+  if (e.target.closest('[data-auth-submit]')) {
+    syncAuthDraft();
+    const d = state.authDraft;
+    const isReg = state.authTab === 'register';
+    const mode = state.authMode;
+    try {
+      if (isReg) {
+        if (!d.name.trim()) { toast('请输入昵称'); $('#authName')?.focus(); return; }
+        const user = await auth.registerAccount({
+          mode, phone: d.phone.trim(), wechatId: d.wechatId.trim(), password: d.password,
+          name: d.name.trim(), avatar: d.avatar || '🏀', avatarData: state.pendingAvatar || '',
+        });
+        state.user = user;
+        state.pendingAvatar = null; state.pendingOtp = null;
+        otpLeft = 0; clearInterval(otpTimer);
+        renderAuth();
+        showRegisterSuccess(user);
+      } else {
+        let user;
+        if (mode === 'otp') user = auth.loginByPhoneOtp(d.phone.trim(), d.code.trim(), state.pendingOtp);
+        else if (mode === 'password') user = await auth.loginByPhonePassword(d.phone.trim(), d.password);
+        else user = auth.loginByWechat(d.wechatId.trim());
+        state.user = user;
+        state.pendingOtp = null; otpLeft = 0; clearInterval(otpTimer);
+        closeModal(); renderAuth();
+        toast(`欢迎回来，${user.name}`);
+      }
+    } catch (err) { toast(err.message || '操作失败'); }
+    return;
+  }
+  if (e.target.closest('[data-profile-submit]')) {
+    const name = $('#profileName').value.trim();
+    if (!name) { toast('请输入昵称'); $('#profileName').focus(); return; }
+    const avatar = $('#profilePicker .avatar-option.active')?.dataset.avatar || '🏀';
+    state.user = auth.updateProfile({ name, avatar, avatarData: state.pendingAvatar || '' }) || state.user;
+    state.pendingAvatar = null;
+    closeModal(); renderAuth(); toast('个人资料已更新');
+    return;
+  }
+  if (e.target.closest('[data-open-login]')) { openAuthModal('login'); return; }
+  if (e.target.closest('[data-edit-profile]')) { openProfileModal(); return; }
   if (e.target.closest('[data-open-settings]')) { openSettingsModal(); return; }
   if (e.target.closest('[data-logout]')) {
-    state.user = null; local.remove('user');
+    auth.clearSession(); state.user = null; state.pendingOtp = null;
+    otpLeft = 0; clearInterval(otpTimer);
     closeModal(); renderAuth(); toast('已退出登录');
   }
 });
@@ -1082,7 +1259,8 @@ $('#modalSheet').addEventListener('click', async e => {
   if (e.target.closest('[data-clear-all]')) {
     if (!confirm('清空所有取证媒体、事件日志与比赛记录？此操作不可恢复。')) return;
     await store.clearAll();
-    ['game', 'settings', 'user'].forEach(k => local.remove(k));
+    ['game', 'settings'].forEach(k => local.remove(k));
+    auth.clearAllAuth();
     state.media = []; state.events = []; state.game = { ...DEFAULT_GAME }; state.user = null;
     renderFilmstrip(); renderMediaGrid(); renderEvents(); renderGame(); renderHud(); renderAuth();
     closeModal(); toast('本机数据已清空');
